@@ -114,4 +114,15 @@ test.describe('addFormToPage Error Message Test', () => {
     await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-implicitRules.json');
     await expect(page.locator('#loadMsg')).toContainText('implicitRules', TIMEOUT_30S);
   });
+
+  test('should show errors for unsupported modifierExtension', async ({ page }) => {
+    await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-unsupported.json');
+    await expect(page.locator('#loadMsg')).toContainText('modifierExtension', TIMEOUT_30S);
+  });
+
+  test('should load form if all modifierExtensions are supported', async ({ page }) => {
+    await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-supported.json');
+    await expect(page.locator('.lhc-form-title')).toContainText('A Questionnaire that has supported modifierExtension', TIMEOUT_30S);
+    await expect(page.locator('#loadMsg')).not.toContainText('modifierExtension', TIMEOUT_30S);
+  });
 });
