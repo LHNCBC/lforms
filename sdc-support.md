@@ -15,7 +15,8 @@ guide (IG).
 See https://build.fhir.org/ig/HL7/sdc/rendering.html for descriptions of these
 fields.
 * rendering-style:  on item.text, item.prefix, legal text, help text and answerOption
-* rendering-xhtml:  on item.text, item.prefix and answerOption
+* rendering-markdown:  on item.text, item.prefix, legal text, help text and answerOption
+* rendering-xhtml:  on item.text, item.prefix, legal text, help text and answerOption
 * hidden
 * itemControl:  Support for types:  gtable, table, drop-down, autocomplete,
   radio-button, check-box, help.  Note that type "list" is the default type of
@@ -27,6 +28,7 @@ fields.
 * repeats
 * readOnly
 * entryFormat
+* rendering-criticalExtension
 
 ### Form Behavior
 See https://build.fhir.org/ig/HL7/sdc/behavior.html for descriptions of these
@@ -69,7 +71,8 @@ fields.
 * enableWhen
 * enableBehavior
 * enableWhenExpression
-* ordinalValue
+* targetConstraint
+* ordinalValue/itemWeight
 
 ### Form Population
 See https://build.fhir.org/ig/HL7/sdc/populate.html for descriptions of these
@@ -83,6 +86,9 @@ fields.
 See https://build.fhir.org/ig/HL7/sdc/extraction.html for descriptions of these
 fields.
 * observationExtract
+* observationExtractEntry
+* templateExtract
+* templateExtractBundle
 
 
 
@@ -99,7 +105,6 @@ fields.
 * choiceColumn
 * valueset-label
 * shortText
-* rendering-criticalExtension
 * optionalDisplay
 
 ### Form Behavior
