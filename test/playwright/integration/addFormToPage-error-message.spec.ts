@@ -122,15 +122,44 @@ test.describe('addFormToPage Error Message Test', () => {
     await expect(page.locator('.lhc-form-title')).toHaveCount(0);
   });
 
-  test('should load form if all modifierExtensions are supported', async ({ page }) => {
-    await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-supported.json');
-    await expect(page.locator('.lhc-form-title')).toContainText('A Questionnaire that has supported modifierExtension', TIMEOUT_30S);
-    await expect(page.locator('#loadMsg')).not.toContainText('modifierExtension', TIMEOUT_30S);
-  });
-
   test('should show errors for unrecognized modifierExtension', async ({ page }) => {
     await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension.json');
     await expect(page.locator('#loadMsg')).toContainText('modifierExtension', TIMEOUT_30S);
     await expect(page.locator('.lhc-form-title')).toHaveCount(0);
   });
+
+  test(`should load form without warnings if all modifierExtensions are supported`, async ({ page }) => {
+    await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-supported.json');
+    await expect(page.locator('.lhc-form-title')).toContainText('A Questionnaire that has supported modifierExtension', TIMEOUT_30S);
+    await expect(page.locator('#loadMsg')).not.toContainText('modifierExtension', TIMEOUT_30S);
+    await expect(page.locator('.lhc-item-error')).toHaveCount(0);
+  });
+
+  for (const fhirVersion of ['R4', 'R5']) {
+    test(`should retain warnings for item-level modifierExtension - ${fhirVersion}`, async ({ page }) => {
+      await page.locator('#fhirVersion').selectOption(fhirVersion);
+      const item = supportedModifiersQuestionnaire.item[0];
+      const questionnaire = {
+        ...supportedModifiersQuestionnaire,
+        item: [{
+          ...item,
+          item: [{
+            ...item.item[0],
+            modifierExtension: [{
+              url: 'https://example.org/StructureDefinition/unknown-modifier',
+              valueBoolean: true
+            }]
+          }]
+        }]
+      };
+      await page.locator('#fileAnchor').setInputFiles({
+        name: 'q-with-item-modifier.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(questionnaire))
+      });
+      await expectFormTitle(page, questionnaire.title);
+      await expect(page.locator('#loadMsg')).not.toContainText('modifierExtension', TIMEOUT_30S);
+      await expect(page.locator('.lhc-item-error')).toContainText('One or more modifierExtensions are found');
+    });
+  }
 });

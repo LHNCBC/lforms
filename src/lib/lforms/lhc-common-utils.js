@@ -5,6 +5,7 @@ import moment from "moment"
 import copy from "fast-copy";
 import deepEqual from "deep-equal";
 import language from '../../../language-config.json';
+import sdcSupportedExtensions from '../../../sdc-supported-extensions.json';
 
 const CommonUtils = {
 
@@ -16,6 +17,17 @@ const CommonUtils = {
   intRegex: /^\s*(\+|-)?\d+\s*$/,
 
   decRegex: new RegExp(language.decimalRegex),
+
+  /**
+   * Check root-level Questionnaire modifiers for unsupported URLs or critical extensions.
+   * @param modifierExtensions the Questionnaire's modifierExtension array, if present.
+   * @returns {boolean} whether any modifier is unsupported.
+   */
+  hasUnsupportedModifierExtensions: function(modifierExtensions) {
+    return !!modifierExtensions?.some(e =>
+      e.url !== "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension" ||
+      (e.valueCanonical && !sdcSupportedExtensions.includes(e.valueCanonical)));
+  },
 
   /**
    * Check if two answers can be treated as same

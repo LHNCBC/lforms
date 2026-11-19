@@ -1990,8 +1990,10 @@ function addCommonSDCImportFns(ns) {
       lfItem.extension = extensions;
     }
 
-    // Also check for modifierExtension.
-    if (qItem.modifierExtension && Array.isArray(qItem.modifierExtension)) {
+    // Supported root-level modifiers do not need the generic warning; item modifiers still do.
+    if (Array.isArray(qItem.modifierExtension) &&
+        (qItem.resourceType !== 'Questionnaire' ||
+          CommonUtils.hasUnsupportedModifierExtensions(qItem.modifierExtension))) {
       lfItem._hasModifierExtension = true;
     }
   };
