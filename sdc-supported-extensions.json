@@ -17,6 +17,7 @@
   "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-answerExpression",
   "http://hl7.org/fhir/StructureDefinition/questionnaire-minOccurs",
   "http://hl7.org/fhir/StructureDefinition/questionnaire-maxOccurs",
+  "http://hl7.org/fhir/StructureDefinition/questionnaire-unit",
   "http://hl7.org/fhir/StructureDefinition/questionnaire-unitOption",
   "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-launchContext",
   "http://hl7.org/fhir/StructureDefinition/variable",
