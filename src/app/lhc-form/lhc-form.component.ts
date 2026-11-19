@@ -190,10 +190,13 @@ export class LhcFormComponent implements OnInit, OnChanges, OnDestroy, AfterView
                 throw new Error(language.implicitRulesNotSupported);
               }
               if (q.modifierExtension && q.modifierExtension.length > 0 &&
-                  q.modifierExtension.some(e =>
-                  e.url === "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension" &&
-                  e.valueCanonical && !sdcSupportedExtensions.includes(e.valueCanonical))) {
-                    throw new Error(language.modifierExtensionNotSupported);
+                q.modifierExtension.some(e =>
+                  // Do not render the Questionnaire if modifierExtension contains:
+                  // 1) unrecognized modifier URLs, or
+                  // 2) rendering-criticalExtension that refers to unsupported extensions.
+                  e.url !== "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension" ||
+                  (e.valueCanonical && !sdcSupportedExtensions.includes(e.valueCanonical)))) {
+                throw new Error(language.modifierExtensionNotSupported);
               }
               const fhirVer = self.fhirVersion || LForms.Util.guessFHIRVersion(q) || "R4";
               if (LForms.FHIR[fhirVer] && LForms.FHIR[fhirVer].SDC) {

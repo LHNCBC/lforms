@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { byId, expectLoadButton, TIMEOUT_30S, uploadFile, waitForLFormsReady } from '../support/lforms-helpers';
+import supportedModifiersQuestionnaire from '../../data/R4/q-with-modifierExtension-supported.json';
 
 async function expectFormTitle(page, title: string) {
   await expect(page.locator('.lhc-form-title')).toContainText(title, TIMEOUT_30S);
@@ -118,7 +119,30 @@ test.describe('addFormToPage Error Message Test', () => {
   test('should show errors for unsupported modifierExtension', async ({ page }) => {
     await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-unsupported.json');
     await expect(page.locator('#loadMsg')).toContainText('modifierExtension', TIMEOUT_30S);
+    await expect(page.locator('.lhc-form-title')).toHaveCount(0);
   });
+
+  for (const includeSupported of [false, true]) {
+    test(`should reject an unknown modifierExtension ${includeSupported ? 'alongside supported modifiers' : 'on its own'}`, async ({ page }) => {
+      const questionnaire = {
+        ...supportedModifiersQuestionnaire,
+        modifierExtension: [
+          ...(includeSupported ? supportedModifiersQuestionnaire.modifierExtension : []),
+          {
+            url: 'https://example.org/StructureDefinition/unknown-modifier',
+            valueBoolean: true
+          }
+        ]
+      };
+      await page.locator('#fileAnchor').setInputFiles({
+        name: 'q-with-unknown-modifier.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(questionnaire))
+      });
+      await expect(page.locator('#loadMsg')).toContainText('modifierExtension', TIMEOUT_30S);
+      await expect(page.locator('.lhc-form-title')).toHaveCount(0);
+    });
+  }
 
   test('should load form if all modifierExtensions are supported', async ({ page }) => {
     await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-supported.json');

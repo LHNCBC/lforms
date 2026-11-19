@@ -5,6 +5,7 @@ This project follows [Semantic Versioning](http://semver.org/).
 ## [44.4.0] 2026-11-19
 ### Changed
 - LHC-Forms will not render the Questionnaire if modifierExtension contains
+  unrecognized modifier URLs or rendering-criticalExtension references to
   unsupported extensions.
 
 ## [44.3.1] 2026-11-17
