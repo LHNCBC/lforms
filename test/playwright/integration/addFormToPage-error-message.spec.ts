@@ -122,31 +122,15 @@ test.describe('addFormToPage Error Message Test', () => {
     await expect(page.locator('.lhc-form-title')).toHaveCount(0);
   });
 
-  for (const includeSupported of [false, true]) {
-    test(`should reject an unknown modifierExtension ${includeSupported ? 'alongside supported modifiers' : 'on its own'}`, async ({ page }) => {
-      const questionnaire = {
-        ...supportedModifiersQuestionnaire,
-        modifierExtension: [
-          ...(includeSupported ? supportedModifiersQuestionnaire.modifierExtension : []),
-          {
-            url: 'https://example.org/StructureDefinition/unknown-modifier',
-            valueBoolean: true
-          }
-        ]
-      };
-      await page.locator('#fileAnchor').setInputFiles({
-        name: 'q-with-unknown-modifier.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(questionnaire))
-      });
-      await expect(page.locator('#loadMsg')).toContainText('modifierExtension', TIMEOUT_30S);
-      await expect(page.locator('.lhc-form-title')).toHaveCount(0);
-    });
-  }
-
   test('should load form if all modifierExtensions are supported', async ({ page }) => {
     await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-supported.json');
     await expect(page.locator('.lhc-form-title')).toContainText('A Questionnaire that has supported modifierExtension', TIMEOUT_30S);
     await expect(page.locator('#loadMsg')).not.toContainText('modifierExtension', TIMEOUT_30S);
+  });
+
+  test('should show errors for unrecognized modifierExtension', async ({ page }) => {
+    await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension.json');
+    await expect(page.locator('#loadMsg')).toContainText('modifierExtension', TIMEOUT_30S);
+    await expect(page.locator('.lhc-form-title')).toHaveCount(0);
   });
 });

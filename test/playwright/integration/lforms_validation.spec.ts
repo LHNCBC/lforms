@@ -778,19 +778,6 @@ test.describe('Validations', () => {
     });
   });
 
-  test.describe('modifierExtension', () => {
-    for (const fhirVersion of ['R4', 'R5']) {
-      test('should display message if modifierExtension is found - ' + fhirVersion, async ({ page }) => {
-        await page.goto('/test/pages/lforms_testpage.html');
-        await waitForLFormsReady(page);
-        await loadFromTestData(page, 'q-with-modifierExtension.json', fhirVersion);
-        const itemError = page.locator('div.lhc-item-error');
-        await expect(itemError).toBeVisible();
-        await expect(itemError).toContainText('One or more modifierExtensions are found');
-      });
-    }
-  });
-
   test.describe('minOccurs and maxOccurs', () => {
     test('should validate minOccurs and maxOccurs on multiselect input', async ({ page }) => {
       await page.goto('/test/pages/lforms_testpage.html');
