@@ -9,6 +9,7 @@ import LhcFormData from '../../lib/lforms/lhc-form-data';
 import CommonUtils from "../../lib/lforms/lhc-common-utils.js";
 import copy from "fast-copy";
 import language from '../../../language-config.json';
+import sdcSupportedExtensions from '../../../sdc-supported-extensions.json';
 
 declare let LForms: any;
 declare let ResizeObserver;
@@ -187,6 +188,12 @@ export class LhcFormComponent implements OnInit, OnChanges, OnDestroy, AfterView
             if (q.resourceType === "Questionnaire") {
               if (q.implicitRules) {
                 throw new Error(language.implicitRulesNotSupported);
+              }
+              if (q.modifierExtension && q.modifierExtension.length > 0 &&
+                  q.modifierExtension.some(e =>
+                  e.url === "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension" &&
+                  e.valueCanonical && !sdcSupportedExtensions.includes(e.valueCanonical))) {
+                    throw new Error(language.modifierExtensionNotSupported);
               }
               const fhirVer = self.fhirVersion || LForms.Util.guessFHIRVersion(q) || "R4";
               if (LForms.FHIR[fhirVer] && LForms.FHIR[fhirVer].SDC) {
