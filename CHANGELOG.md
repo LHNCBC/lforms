@@ -2,6 +2,11 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
+## [44.4.0] 2026-11-19
+### Changed
+- LHC-Forms will not render the Questionnaire if modifierExtension contains
+  unsupported extensions.
+
 ## [44.3.1] 2026-11-17
 ### Fixed
 - `inline-flex` display for ng-zorro checkbox / radio wrappers is now
