@@ -9,6 +9,9 @@ support FHIRPath and x-fhir-query where appropriate for the extension.
 
 The following lists are organized by the sections of the SDC implementation
 guide (IG).
+The [supported extension URLs](sdc-supported-extensions.json) also include
+implemented legacy aliases and LHC-Forms-specific extensions. Support can depend
+on the FHIR version and the contexts described below.
 
 ## Supported Features
 ### Advanced Rendering
@@ -24,6 +27,7 @@ fields.
 * choiceOrientation
 * columnCount
 * optionPrefix
+* openLabel
 * required
 * repeats
 * readOnly
@@ -38,6 +42,7 @@ fields.
 * regex
 * minValue (types integer and decimal only)
 * maxValue (types integer and decimal only)
+* maxDecimalPlaces
 * mimeType
 * maxSize
 * answerOption
@@ -61,7 +66,11 @@ fields.
 * readOnly
 * minOccurs
 * maxOccurs
+* unit: for integer and decimal items
 * unitOption
+* unitOpen
+* unitSupplementalSystem
+* preferredTerminologyServer
 * launchContext: limited to what can be obtained through the npm package
   "fhirclient" (user, patient, encounter)
 * variable
@@ -87,8 +96,12 @@ See https://build.fhir.org/ig/HL7/sdc/extraction.html for descriptions of these
 fields.
 * observationExtract
 * observationExtractEntry
+* observation-extract-category
 * templateExtract
 * templateExtractBundle
+* templateExtractContext
+* templateExtractValue
+* extractAllocateId
 
 
 
@@ -114,7 +127,6 @@ fields.
 * maxValue (for types other than integer and decimal)
 * minQuantity
 * maxQuantity
-* maxDecimalPlaces
 * optionExclusive
 * unitValueSet
 * referenceResource
