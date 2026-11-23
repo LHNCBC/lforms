@@ -117,6 +117,9 @@ test.describe('addFormToPage Error Message Test', () => {
   });
 
   test('should show errors for additionalImplicitRules', async ({ page }) => {
+    // Render a valid form first so the check below verifies that it is removed.
+    await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-supported.json');
+    await expectFormTitle(page, 'A Questionnaire that has supported modifierExtension');
     await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-additionalImplicitRules.json');
     await expect(page.locator('#loadMsg')).toContainText('implicitRules', TIMEOUT_30S);
     await expect(page.locator('.lhc-form-title')).toHaveCount(0);
