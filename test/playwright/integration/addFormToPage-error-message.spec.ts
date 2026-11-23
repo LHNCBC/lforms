@@ -116,6 +116,12 @@ test.describe('addFormToPage Error Message Test', () => {
     await expect(page.locator('#loadMsg')).toContainText('implicitRules', TIMEOUT_30S);
   });
 
+  test('should show errors for additionalImplicitRules', async ({ page }) => {
+    await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-additionalImplicitRules.json');
+    await expect(page.locator('#loadMsg')).toContainText('implicitRules', TIMEOUT_30S);
+    await expect(page.locator('.lhc-form-title')).toHaveCount(0);
+  });
+
   test('should show errors for unsupported modifierExtension', async ({ page }) => {
     await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-unsupported.json');
     await expect(page.locator('#loadMsg')).toContainText('modifierExtension', TIMEOUT_30S);
