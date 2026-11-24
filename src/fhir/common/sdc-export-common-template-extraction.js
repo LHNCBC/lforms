@@ -73,7 +73,7 @@ function addCommonSDCExportTemplateExtractionFns(ns) {
     if (lfItem._fhirExt && lfItem._fhirExt[this.fhirExtTemplateExtract]) {
       // Multiple templateExtract extensions can be defined on the same item. Process all of them.
       lfItem._fhirExt[this.fhirExtTemplateExtract].forEach(e => {
-        self._processTemplateExtract(e, lfItem, bundleResult, contained, expressionProcessor);
+        this._processTemplateExtract(e, lfItem, bundleResult, contained, expressionProcessor);
       });
     }
     if (lfItem.items && Array.isArray(lfItem.items)) {
@@ -92,7 +92,7 @@ function addCommonSDCExportTemplateExtractionFns(ns) {
    * @param contained lfData.contained, which contains the extraction templates.
    * @param expressionProcessor an ExpressionProcessor object that is used to evaluate FHIRPath expressions in the template.
    */
-  self._processTemplateExtract = function(templateExtract, lfItem, bundleResult, contained, expressionProcessor) {
+  self._processTemplateExtract = function (templateExtract, lfItem, bundleResult, contained, expressionProcessor) {
     const templateExtractSubExtensions = templateExtract.extension;
     let templateName = templateExtractSubExtensions.find(e => e.url === 'template')?.valueReference.reference;
     if (templateName) {
@@ -111,7 +111,7 @@ function addCommonSDCExportTemplateExtractionFns(ns) {
         }
       }
     }
-  }
+  };
 
 
   /**

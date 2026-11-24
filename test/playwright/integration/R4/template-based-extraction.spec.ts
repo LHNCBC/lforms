@@ -98,6 +98,49 @@ test.describe('Template based extraction', () => {
     expect(bundle2[1].entry.length).toBe(2);
   });
 
+  test('should process multiple templateExtract defined on the same item', async ({ page }) => {
+    await addFormToPage(page, 'questionnaire-extract-multiple-templateExtract-on-the-same-item.json', 'formContainer', { fhirVersion: 'R4' });
+    await byId(page, 'med-name/1/1').fill('Aspirin');
+    await byId(page, 'med-dosage/1/1').fill('81mg once daily');
+    await byId(page, 'add-med-group/1').click();
+    await byId(page, 'med-name/2/1').fill('Metformin');
+    await byId(page, 'med-dosage/2/1').fill('500mg twice daily');
+
+    const bundle = await page.evaluate(() =>
+      (window as any).LForms.Util.getFormFHIRData('QuestionnaireResponse', 'R4', null, { extract: true })
+    );
+    expect(bundle.length).toBe(2);
+    expect(bundle[0].resourceType).toBe('QuestionnaireResponse');
+    expect(bundle[1].resourceType).toBe('Bundle');
+    expect(bundle[1].entry.length).toBe(4);
+
+    // For each medicine group, both a Medication and a MedicationStatement should be extracted.
+    const medications = bundle[1].entry.filter(entry => entry.resource.resourceType === 'Medication');
+    const statements = bundle[1].entry.filter(entry => entry.resource.resourceType === 'MedicationStatement');
+    expect(medications.length).toBe(2);
+    expect(statements.length).toBe(2);
+    expect(medications.map(entry => entry.resource.code)).toEqual([
+      { text: 'Aspirin' },
+      { text: 'Metformin' }
+    ]);
+    expect(statements.map(entry => entry.resource.dosage)).toEqual([
+      [{ text: '81mg once daily' }],
+      [{ text: '500mg twice daily' }]
+    ]);
+    for (let i = 0; i < medications.length; i++) {
+      expect(medications[i].fullUrl).toEqual(expect.any(String));
+      expect(medications[i].fullUrl).not.toBe('');
+      // MedicationStatement's medicationReference should match medication's fullUrl,
+      // which is generated through extractAllocateId.
+      expect(statements[i].resource.medicationReference).toEqual({ reference: medications[i].fullUrl });
+      expect(statements[i].resource.status).toBe('active');
+      expect(medications[i].request).toEqual({ method: 'POST', url: 'Medication' });
+      expect(statements[i].request).toEqual({ method: 'POST', url: 'MedicationStatement' });
+    }
+    // Two extractAllocateId generated fullUrl should not be the same.
+    expect(medications[0].fullUrl).not.toBe(medications[1].fullUrl);
+  });
+
   test('should work on templateExtractBundle', async ({ page }) => {
     await addFormToPage(page, 'questionnaire-extract-complex-template-bundle.json', 'formContainer', { fhirVersion: 'R4' });
     // Fill out the form before extracting.
