@@ -68,27 +68,13 @@ function addCommonSDCExportTemplateExtractionFns(ns) {
    * @param contained lfData.contained, which contains the extraction templates.
    * @param expressionProcessor an ExpressionProcessor object that is used to evaluate FHIRPath expressions in the template.
    */
-  self._processLFormsItemForTemplateExtract = function(lfItem, bundleResult, contained, expressionProcessor) {
+  self._processLFormsItemForTemplateExtract = function (lfItem, bundleResult, contained, expressionProcessor) {
     this._processExtractAllocateId(lfItem, expressionProcessor);
     if (lfItem._fhirExt && lfItem._fhirExt[this.fhirExtTemplateExtract]) {
-      const templateExtractSubExtensions = lfItem._fhirExt[this.fhirExtTemplateExtract][0].extension;
-      let templateName = templateExtractSubExtensions.find(e => e.url === 'template')?.valueReference.reference;
-      if (templateName) {
-        templateName = templateName.substring(1); // Remove the leading '#'.
-        let template = contained?.find(c => c.id === templateName);
-        if (template) {
-          template = LForms.Util.deepCopy(template);
-          // Pass _fhirVariables into the template as a base for FHIR variables of the template's children.
-          // It includes LFormsData level variables (%resource, %questionnaire) and any variables from AllocateId extension.
-          template._fhirVariables = expressionProcessor._itemWithVars(lfItem)._fhirVariables;
-          // Pass the template's corresponding lfItem as the default context for FHIRPath evaluation for the template.
-          const processedTemplate = this._processExtractionTemplate(template, expressionProcessor, lfItem);
-          if (processedTemplate) {
-            // This template is now processed. Push it to the extracted bundle.
-            bundleResult.entry.push(this._getBundleEntryForProcessedTemplate(processedTemplate, templateExtractSubExtensions, expressionProcessor, lfItem));
-          }
-        }
-      }
+      // Multiple templateExtract extensions can be defined on the same item. Process all of them.
+      lfItem._fhirExt[this.fhirExtTemplateExtract].forEach(e => {
+        self._processTemplateExtract(e, lfItem, bundleResult, contained, expressionProcessor);
+      });
     }
     if (lfItem.items && Array.isArray(lfItem.items)) {
       lfItem.items.forEach((childItem) => {
@@ -96,6 +82,36 @@ function addCommonSDCExportTemplateExtractionFns(ns) {
       });
     }
   };
+
+
+  /**
+   * Process one templateExtract extension and push it into bundleResult.
+   * @param templateExtract one templateExtract extension defined on the item
+   * @param lfItem a LForms item object
+   * @param bundleResult the temporary Bundle object to which the extracted resources will be added by the templateExtract extension.
+   * @param contained lfData.contained, which contains the extraction templates.
+   * @param expressionProcessor an ExpressionProcessor object that is used to evaluate FHIRPath expressions in the template.
+   */
+  self._processTemplateExtract = function(templateExtract, lfItem, bundleResult, contained, expressionProcessor) {
+    const templateExtractSubExtensions = templateExtract.extension;
+    let templateName = templateExtractSubExtensions.find(e => e.url === 'template')?.valueReference.reference;
+    if (templateName) {
+      templateName = templateName.substring(1); // Remove the leading '#'.
+      let template = contained?.find(c => c.id === templateName);
+      if (template) {
+        template = LForms.Util.deepCopy(template);
+        // Pass _fhirVariables into the template as a base for FHIR variables of the template's children.
+        // It includes LFormsData level variables (%resource, %questionnaire) and any variables from AllocateId extension.
+        template._fhirVariables = expressionProcessor._itemWithVars(lfItem)._fhirVariables;
+        // Pass the template's corresponding lfItem as the default context for FHIRPath evaluation for the template.
+        const processedTemplate = this._processExtractionTemplate(template, expressionProcessor, lfItem);
+        if (processedTemplate) {
+          // This template is now processed. Push it to the extracted bundle.
+          bundleResult.entry.push(this._getBundleEntryForProcessedTemplate(processedTemplate, templateExtractSubExtensions, expressionProcessor, lfItem));
+        }
+      }
+    }
+  }
 
 
   /**
