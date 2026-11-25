@@ -2,6 +2,11 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
+## [44.3.2] 2026-11-25
+### Fixed
+- All templateExtract extensions defined on the same item are now processed;
+  previously only the first one was used.
+
 ## [44.3.1] 2026-11-17
 ### Fixed
 - `inline-flex` display for ng-zorro checkbox / radio wrappers is now
