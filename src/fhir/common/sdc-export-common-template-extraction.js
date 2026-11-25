@@ -93,8 +93,10 @@ function addCommonSDCExportTemplateExtractionFns(ns) {
    * @param expressionProcessor an ExpressionProcessor object that is used to evaluate FHIRPath expressions in the template.
    */
   self._processTemplateExtract = function (templateExtract, lfItem, bundleResult, contained, expressionProcessor) {
-    const templateExtractSubExtensions = templateExtract.extension;
-    let templateName = templateExtractSubExtensions.find(e => e.url === 'template')?.valueReference.reference;
+    // Skip a malformed templateExtract (no sub-extensions or template reference) instead of failing extraction.
+    const templateExtractSubExtensions = templateExtract?.extension;
+    let templateName = Array.isArray(templateExtractSubExtensions) &&
+      templateExtractSubExtensions.find(e => e.url === 'template')?.valueReference?.reference;
     if (templateName) {
       templateName = templateName.substring(1); // Remove the leading '#'.
       let template = contained?.find(c => c.id === templateName);
