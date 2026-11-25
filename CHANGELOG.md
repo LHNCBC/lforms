@@ -6,8 +6,8 @@ This project follows [Semantic Versioning](http://semver.org/).
 ### Fixed
 - All templateExtract extensions defined on the same item are now processed;
   previously only the first one was used.
-- A malformed templateExtract (no sub-extensions or template reference) will
-  be skipped.
+- A malformed templateExtract (no sub-extensions or template reference) is now
+  skipped instead of causing extraction to fail.
 
 ## [44.3.1] 2026-11-17
 ### Fixed
