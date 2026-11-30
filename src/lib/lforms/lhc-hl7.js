@@ -489,6 +489,11 @@ const LhcHL7 = {
             var dv = (typeof val === 'string')? CommonUtils.stringToDate(val): val;
             itemObxArray[5] = CommonUtils.formatDate(dv, item.dataType === 'DT'? this._DT_FMT: this._DTM_FMT);
           }
+          else if (hl7DataType === 'NR') {
+            // NR values are stored as "low^high"; keep the component separator
+            itemObxArray[5] = String(val).split(this.delimiters.component)
+              .map(this._escape, this).join(this.delimiters.component);
+          }
           else {
             itemObxArray[5] = this._escape(val);
           }

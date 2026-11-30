@@ -81,6 +81,15 @@ describe('HL7 library', function() {
     });
 
 
+    it('should keep the component separator in NR values', function() {
+      var formInfo = {obxIndex: 1};
+      var itemData = {'question': 'Range', 'questionCode': 'X1234-5',
+        'value': '1^5', 'dataType': 'NR', '_obx4': ''};
+      var out = LForms.HL7._itemToHL7v2(itemData, formInfo);
+      assert.equal(out.trim(), 'OBX|1|NR|X1234-5^Range^LN||1^5|');
+    });
+
+
     it('should escape delimiter characters in answer text', function() {
       var formInfo = {obxIndex: 1};
       var itemData = {'question': 'Symptoms', 'questionCode': 'X1234-5',
