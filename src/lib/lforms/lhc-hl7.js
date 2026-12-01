@@ -86,24 +86,37 @@ const LhcHL7 = {
     escape: "\\"
   },
 
-  // escape sequences for the delimiter characters (HL7 v2.5.1, section 2.7.1)
-  escapeSequences: {
-    "|": "\\F\\",
-    "^": "\\S\\",
-    "&": "\\T\\",
-    "~": "\\R\\",
-    "\\": "\\E\\"
+  /**
+   * Build the map from special characters to their escape sequences, based on
+   * the current delimiters (HL7 v2.5.1, sections 2.7.1 and 2.7.4). Line breaks
+   * are escaped as hexadecimal data so they cannot end a segment.
+   * @returns {Object}
+   */
+  _getEscapeSequences: function() {
+    var d = this.delimiters, esc = d.escape;
+    var sequences = {};
+    sequences[d.field] = esc + "F" + esc;
+    sequences[d.component] = esc + "S" + esc;
+    sequences[d.subcomponent] = esc + "T" + esc;
+    sequences[d.repetition] = esc + "R" + esc;
+    sequences[esc] = esc + "E" + esc;
+    sequences["\r"] = esc + "X0D" + esc;
+    sequences["\n"] = esc + "X0A" + esc;
+    return sequences;
   },
 
   /**
-   * Replace the delimiter characters in a value with their escape sequences,
-   * so that the value stays within its field or component.
+   * Replace the delimiter and line break characters in a value with their
+   * escape sequences, so that the value stays within its field or component.
    * @param value a field or component value
    * @returns {string}
    */
   _escape: function(value) {
-    var sequences = this.escapeSequences;
-    return String(value).replace(/[|^&~\\]/g, function(ch) {
+    var sequences = this._getEscapeSequences();
+    var charClass = Object.keys(sequences).map(function(ch) {
+      return ch.replace(/[\\\]\^\-]/g, "\\$&");
+    }).join("");
+    return String(value).replace(new RegExp("[" + charClass + "]", "g"), function(ch) {
       return sequences[ch];
     });
   },

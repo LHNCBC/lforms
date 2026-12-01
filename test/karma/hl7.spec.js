@@ -81,6 +81,30 @@ describe('HL7 library', function() {
     });
 
 
+    it('should escape line breaks in text values', function() {
+      var formInfo = {obxIndex: 1};
+      var itemData = {'question': 'Notes', 'questionCode': 'X1234-5',
+        'value': 'line 1\r\nline 2\nline 3', 'dataType': 'TX', '_obx4': ''};
+      var out = LForms.HL7._itemToHL7v2(itemData, formInfo);
+      assert.equal(out.trim(),
+          'OBX|1|TX|X1234-5^Notes^LN||line 1\\X0D\\\\X0A\\line 2\\X0A\\line 3|');
+    });
+
+
+    it('should build escape sequences from the configured delimiters', function() {
+      var hl7 = LForms.HL7;
+      var origDelimiters = hl7.delimiters;
+      hl7.delimiters = Object.assign({}, origDelimiters,
+        {component: '#', escape: '!'});
+      try {
+        assert.equal(hl7._escape('a#b^c!d|e'), 'a!S!b^c!E!d!F!e');
+      }
+      finally {
+        hl7.delimiters = origDelimiters;
+      }
+    });
+
+
     it('should keep the component separator in NR values', function() {
       var formInfo = {obxIndex: 1};
       var itemData = {'question': 'Range', 'questionCode': 'X1234-5',
