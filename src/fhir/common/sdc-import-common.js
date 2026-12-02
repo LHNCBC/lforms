@@ -158,7 +158,7 @@ function addCommonSDCImportFns(ns) {
     'text',
     'contained',
     'extension',
-    'modifiedExtension',
+    'modifierExtension',
 
     // Questionnaire
     'date',

@@ -21,12 +21,16 @@ const CommonUtils = {
   /**
    * Check root-level Questionnaire modifiers for unsupported URLs or critical extensions.
    * @param modifierExtensions the Questionnaire's modifierExtension array, if present.
-   * @returns {boolean} whether any modifier is unsupported.
+   * @returns {boolean} true if any modifier has a URL other than
+   * sdc-rendering-criticalExtension, or is a critical-extension modifier with a
+   * missing/empty valueCanonical or one not listed in sdc-supported-extensions.json.
+   * Any version suffix (|version) in valueCanonical is ignored when checking support.
+   * Returns false for a missing/empty array or when all modifiers are supported.
    */
   hasUnsupportedModifierExtensions: function(modifierExtensions) {
     return !!modifierExtensions?.some(e =>
       e.url !== "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension" ||
-      (e.valueCanonical && !sdcSupportedExtensions.includes(e.valueCanonical)));
+      (!e.valueCanonical || !sdcSupportedExtensions.includes(e.valueCanonical.split("|")[0])));
   },
 
   /**
