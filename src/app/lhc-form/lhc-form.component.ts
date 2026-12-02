@@ -183,8 +183,8 @@ export class LhcFormComponent implements OnInit, OnChanges, OnDestroy, AfterView
           self.hasNewOptions = false;
           try {
             let q = CommonUtils.deepCopy(self.questionnaire);
-            // check if questionnaire is a FHIR Questionnaire
-            if (q.resourceType === "Questionnaire") {
+            // Check both FHIR Questionnaires and previously imported LForms definitions.
+            if (q.resourceType === "Questionnaire" || q.fhirVersion) {
               if (q.implicitRules) {
                 throw new Error(language.implicitRulesNotSupported);
               }
@@ -195,6 +195,9 @@ export class LhcFormComponent implements OnInit, OnChanges, OnDestroy, AfterView
               if (CommonUtils.hasUnsupportedModifierExtensions(q.modifierExtension)) {
                 throw new Error(language.modifierExtensionNotSupported);
               }
+            }
+            // check if questionnaire is a FHIR Questionnaire
+            if (q.resourceType === "Questionnaire") {
               const fhirVer = self.fhirVersion || LForms.Util.guessFHIRVersion(q) || "R4";
               if (LForms.FHIR[fhirVer] && LForms.FHIR[fhirVer].SDC) {
                 // convert it to a lforms form data
