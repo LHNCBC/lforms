@@ -5,7 +5,7 @@ import moment from "moment"
 import copy from "fast-copy";
 import deepEqual from "deep-equal";
 import language from '../../../language-config.json';
-import sdcSupportedExtensions from '../../../sdc-supported-extensions.json';
+import sdcSupportedExtensions from '../../sdc-supported-extensions.json';
 
 const CommonUtils = {
 

@@ -9,7 +9,7 @@ support FHIRPath and x-fhir-query where appropriate for the extension.
 
 The following lists are organized by the sections of the SDC implementation
 guide (IG).
-The [supported extension URLs](sdc-supported-extensions.json) also include
+The [supported extension URLs](src/sdc-supported-extensions.json) also include
 implemented legacy aliases and LHC-Forms-specific extensions. Support can depend
 on the FHIR version and the contexts described below.
 
