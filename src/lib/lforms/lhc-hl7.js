@@ -86,6 +86,41 @@ const LhcHL7 = {
     escape: "\\"
   },
 
+  /**
+   * Build the map from special characters to their escape sequences, based on
+   * the current delimiters (HL7 v2.5.1, sections 2.7.1 and 2.7.4). Line breaks
+   * are escaped as hexadecimal data so they cannot end a segment.
+   * @returns {Object}
+   */
+  _getEscapeSequences: function() {
+    var d = this.delimiters, esc = d.escape;
+    var sequences = {};
+    sequences[d.field] = esc + "F" + esc;
+    sequences[d.component] = esc + "S" + esc;
+    sequences[d.subcomponent] = esc + "T" + esc;
+    sequences[d.repetition] = esc + "R" + esc;
+    sequences[esc] = esc + "E" + esc;
+    sequences["\r"] = esc + "X0D" + esc;
+    sequences["\n"] = esc + "X0A" + esc;
+    return sequences;
+  },
+
+  /**
+   * Replace the delimiter and line break characters in a value with their
+   * escape sequences, so that the value stays within its field or component.
+   * @param value a field or component value
+   * @returns {string}
+   */
+  _escape: function(value) {
+    var sequences = this._getEscapeSequences();
+    var charClass = Object.keys(sequences).map(function(ch) {
+      return ch.replace(/[\\\]\^\-]/g, "\\$&");
+    }).join("");
+    return String(value).replace(new RegExp("[" + charClass + "]", "g"), function(ch) {
+      return sequences[ch];
+    });
+  },
+
   // OBX segment
   OBX: [
     {"seq":1, "len":4, "dt":"SI", "opt":"O","name":"Set ID"},
@@ -225,7 +260,7 @@ const LhcHL7 = {
     // index = seq - 1
     formObrArray[0] = "OBR";
     formObrArray[1] = "1";
-    formObrArray[4] = formData.code + this.delimiters.component + formData.name + this.delimiters.component + this.LOINC_CS;
+    formObrArray[4] = this._escape(formData.code) + this.delimiters.component + this._escape(formData.name) + this.delimiters.component + this.LOINC_CS;
 
     // ignore ending empty fields
     var foundValue = false;
@@ -365,13 +400,13 @@ const LhcHL7 = {
     var code = itemVal.code;
     if (dataType === 'CWE' && !code && code !== 0) {
       // For non-coded values, the text goes in OBX 5.9
-      rtn = this.delimiters.component.repeat(8) + itemVal.text;
+      rtn = this.delimiters.component.repeat(8) + this._escape(itemVal.text);
     }
     else {
       var answerCS = !itemVal.system ? "" : (itemVal.system === 'LOINC' || itemVal.system === this.LOINC_URI) ?
           this.LOINC_CS : itemVal.system;
-      rtn = code + this.delimiters.component +
-        itemVal.text + this.delimiters.component + answerCS;
+      rtn = this._escape(code) + this.delimiters.component +
+        this._escape(itemVal.text) + this.delimiters.component + this._escape(answerCS);
     }
     return rtn;
   },
@@ -397,8 +432,8 @@ const LhcHL7 = {
         itemObrArray[0] = "OBR";
         itemObrArray[1] = ++formInfo.obrIndex;
 
-        itemObrArray[4] = item.questionCode + this.delimiters.component +
-            item.question + this.delimiters.component + questionCS;
+        itemObrArray[4] = this._escape(item.questionCode) + this.delimiters.component +
+            this._escape(item.question) + this.delimiters.component + questionCS;
 
         // ignore ending empty fields
         var foundValue = false;
@@ -438,13 +473,13 @@ const LhcHL7 = {
         itemObxArray[0] = "OBX";
         itemObxArray[1] = formInfo.obxIndex++;
         itemObxArray[2] = hl7DataType;
-        itemObxArray[3] = item.questionCode + this.delimiters.component +
-            item.question + this.delimiters.component + questionCS;
+        itemObxArray[3] = this._escape(item.questionCode) + this.delimiters.component +
+            this._escape(item.question) + this.delimiters.component + questionCS;
         // unit
         if (item.unit) {
           var unitName ="";
           if (item.unit.name !== undefined) {
-            unitName = item.unit.name;
+            unitName = this._escape(item.unit.name);
           }
           itemObxArray[6] = unitName + this.delimiters.component + unitName + this.delimiters.component + this.LOINC_CS;
         }
@@ -458,6 +493,7 @@ const LhcHL7 = {
               itemObxArray[4] += ".";
             itemObxArray[4] += CommonUtils.getNextLetter(i+1);
           }
+          itemObxArray[4] = this._escape(itemObxArray[4] ?? '');
 
           // OBX5 (answer value)
           if (hl7DataType === 'CNE' || hl7DataType === 'CWE') {
@@ -467,8 +503,13 @@ const LhcHL7 = {
             var dv = (typeof val === 'string')? CommonUtils.stringToDate(val): val;
             itemObxArray[5] = CommonUtils.formatDate(dv, item.dataType === 'DT'? this._DT_FMT: this._DTM_FMT);
           }
+          else if (hl7DataType === 'NR') {
+            // NR values are stored as "low^high"; keep the component separator
+            itemObxArray[5] = String(val).split(this.delimiters.component)
+              .map(this._escape, this).join(this.delimiters.component);
+          }
           else {
-            itemObxArray[5] = val.toString();
+            itemObxArray[5] = this._escape(val);
           }
           // ignore ending empty fields
           hl7Seg += itemObxArray.join(this.delimiters.field)

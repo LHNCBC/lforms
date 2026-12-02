@@ -2,6 +2,11 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
+## [44.3.2] 2026-12-01
+### Fixed
+- Escape HL7 v2 delimiter characters in generated OBR and OBX segments.
+- Escape completed OBX sub-IDs so custom field separators do not shift answer fields.
+
 ## [44.3.1] 2026-11-17
 ### Fixed
 - `inline-flex` display for ng-zorro checkbox / radio wrappers is now
