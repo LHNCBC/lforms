@@ -493,6 +493,7 @@ const LhcHL7 = {
               itemObxArray[4] += ".";
             itemObxArray[4] += CommonUtils.getNextLetter(i+1);
           }
+          itemObxArray[4] = this._escape(itemObxArray[4] ?? '');
 
           // OBX5 (answer value)
           if (hl7DataType === 'CNE' || hl7DataType === 'CWE') {
