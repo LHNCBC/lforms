@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { CommonUtilsService, DisplayControl } from './common-utils.service';
+import CommonUtils from './lforms/lhc-common-utils.js';
 
 describe('CommonUtilsService', () => {
   let service: CommonUtilsService;
@@ -12,6 +13,39 @@ describe('CommonUtilsService', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  describe('hasUnsupportedModifierExtensions', () => {
+    const url = 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension';
+    const supportedCanonical = 'http://hl7.org/fhir/StructureDefinition/questionnaire-hidden';
+
+    ['', '|1.0', '#fragment', '|1.0#fragment'].forEach(suffix => {
+      it(`should accept a supported canonical with suffix "${suffix}"`, () => {
+        expect(CommonUtils.hasUnsupportedModifierExtensions([
+          {url, valueCanonical: supportedCanonical + suffix}
+        ])).toBeFalse();
+      });
+
+      it(`should reject an unsupported canonical with suffix "${suffix}"`, () => {
+        expect(CommonUtils.hasUnsupportedModifierExtensions([
+          {url, valueCanonical: 'http://example.org/unsupported' + suffix}
+        ])).toBeTrue();
+      });
+    });
+
+    it('should reject missing or empty canonical URLs', () => {
+      [undefined, '', '#fragment', '|1.0#fragment'].forEach(valueCanonical => {
+        expect(CommonUtils.hasUnsupportedModifierExtensions([{url, valueCanonical}])).toBeTrue();
+      });
+    });
+
+    it('should reject other modifiers and accept missing or empty modifier arrays', () => {
+      expect(CommonUtils.hasUnsupportedModifierExtensions([
+        {url: 'http://example.org/modifier', valueCanonical: supportedCanonical + '#fragment'}
+      ])).toBeTrue();
+      expect(CommonUtils.hasUnsupportedModifierExtensions(undefined)).toBeFalse();
+      expect(CommonUtils.hasUnsupportedModifierExtensions([])).toBeFalse();
+    });
   });
 
   it('should be able to compare two answers', () => {
