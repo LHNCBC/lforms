@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
-## [45.0.0] 2026-11-19
+## [45.0.0] 2026-12-03
 ### Changed
 - Breaking: LHC-Forms will not render the Questionnaire if root-level
   modifierExtension contains unrecognized modifier URLs or
@@ -11,6 +11,11 @@ This project follows [Semantic Versioning](http://semver.org/).
   rejection of implicitRules and additionalImplicitRules.
 - Supported root-level rendering-criticalExtension declarations no longer display
   the generic modifierExtension warning.
+
+## [44.3.2] 2026-12-01
+### Fixed
+- Escape HL7 v2 delimiter characters in generated OBR and OBX segments.
+- Escape completed OBX sub-IDs so custom field separators do not shift answer fields.
 
 ## [44.3.1] 2026-11-17
 ### Fixed
