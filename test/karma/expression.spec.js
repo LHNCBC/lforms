@@ -1,5 +1,143 @@
 // Tests for ExpressionProcessor
 describe('ExpressionProcessor', function () {
+  describe('itemPopulationContext', function() {
+    let questionnaire, container;
+
+    before(async function() {
+      questionnaire = await LForms.jQuery.get('test/data/R4/questionnaire-itemPopulationContext.json');
+    });
+
+    beforeEach(function() {
+      container = document.createElement('div');
+      document.body.appendChild(container);
+    });
+
+    afterEach(function() {
+      LForms.Util.removeFormsFromPage(container);
+      container.remove();
+      restoreOriginalFetch();
+    });
+
+    function createForm(q = questionnaire) {
+      return new LForms.LFormsData(
+        LForms.Util.convertFHIRQuestionnaireToLForms(LForms.Util.deepCopy(q), 'R4'));
+    }
+
+    ['R4', 'R5'].forEach(function(version) {
+      it('should render the prepopulated names in ' + version, async function() {
+        await LForms.Util.addFormToPage(questionnaire, container, {fhirVersion: version});
+        assert.equal(container.querySelector('input[id="given-name/1/1"]').value, 'Jane');
+        assert.equal(container.querySelector('input[id="family-name/1/1"]').value, 'Doe');
+        const qr = LForms.Util.getFormFHIRData('QuestionnaireResponse', version, container);
+        assert.isUndefined(qr.item[0].answer);
+        assert.equal(qr.item[0].item[0].answer[0].valueString, 'Jane');
+        assert.equal(qr.item[0].item[1].answer[0].valueString, 'Doe');
+        const exported = LForms.Util.getFormFHIRData('Questionnaire', version, container);
+        assert.deepEqual(exported.item[0].extension, questionnaire.item[0].extension);
+      });
+    });
+
+    it('should preserve saved answers, including an unanswered question', async function() {
+      const response = {
+        resourceType: 'QuestionnaireResponse',
+        status: 'in-progress',
+        item: [{
+          linkId: 'patient',
+          item: [
+            {linkId: 'given-name', answer: [{valueString: 'Alice'}]},
+            {linkId: 'family-name'}
+          ]
+        }]
+      };
+      const definition = LForms.Util.convertFHIRQuestionnaireToLForms(
+        LForms.Util.deepCopy(questionnaire), 'R4');
+      const merged = LForms.Util.mergeFHIRDataIntoLForms(response, definition, 'R4');
+      await LForms.Util.addFormToPage(merged, container);
+      assert.equal(container.querySelector('input[id="given-name/1/1"]').value, 'Alice');
+      assert.equal(container.querySelector('input[id="family-name/1/1"]').value, '');
+    });
+
+    it('should not rerun population contexts or overwrite edits after initialization', async function() {
+      const form = createForm();
+      await form._expressionProcessor.runCalculations(true);
+      const group = form.items[0];
+      group.items[0].value = 'Alice';
+      group._exprExtensions[0].valueExpression.expression = '{}';
+      await form._expressionProcessor.runCalculations(false);
+      assert.equal(group.items[0].value, 'Alice');
+      assert.equal(group.items[1].value, 'Doe');
+      assert.equal(group._fhirVariables.patientContext.id, 'example-patient');
+      assert.isUndefined(form._fhirVariables.patientContext);
+    });
+
+    it('should initialize a Questionnaire-level context even without initialExpression', async function() {
+      const q = LForms.Util.deepCopy(questionnaire);
+      q.extension = q.item[0].extension;
+      delete q.item[0].extension;
+      q.item[0].item.forEach(item => delete item.extension);
+      const form = createForm(q);
+      assert.isTrue(form._hasInitialExpr);
+      await form._expressionProcessor.runCalculations(true);
+      assert.equal(form._fhirVariables.patientContext.id, 'example-patient');
+      assert.isUndefined(form.value);
+    });
+
+    it('should leave names blank for an empty context', async function() {
+      const q = LForms.Util.deepCopy(questionnaire);
+      q.item[0].extension[0].valueExpression.expression = '{}';
+      const form = createForm(q);
+      await form._expressionProcessor.runCalculations(true);
+      assert.deepEqual(form.items[0]._fhirVariables.patientContext, []);
+      assert.isEmpty(form.getItemValues(form.items[0].items[0]));
+      assert.isEmpty(form.getItemValues(form.items[0].items[1]));
+    });
+
+    ['text/fhirpath', 'application/x-fhir-query'].forEach(function(language) {
+      it('should await an asynchronous ' + language + ' context before finishing population', async function() {
+        const q = LForms.Util.deepCopy(questionnaire);
+        const expression = q.item[0].extension[0].valueExpression;
+        expression.language = language;
+        if (language === 'application/x-fhir-query') {
+          expression.expression = 'https://example.org/fhir/Patient?_id=example-patient';
+          mockFetchResults([[/https:\/\/example\.org\/fhir\/Patient/, {
+            resourceType: 'Bundle',
+            type: 'searchset',
+            entry: [
+              {search: {mode: 'match'}, resource: q.contained[0]},
+              {search: {mode: 'include'}, resource: {resourceType: 'Organization', id: 'other'}}
+            ]
+          }]]);
+        }
+        const form = createForm(q);
+        const processor = form._expressionProcessor;
+        if (language === 'text/fhirpath') {
+          const evaluate = processor._evaluateFHIRPath.bind(processor);
+          processor._evaluateFHIRPath = (item, expr) => {
+            const result = evaluate(item, expr);
+            return expr === expression.expression ? Promise.resolve(result) : result;
+          };
+        }
+        await processor.runCalculations(true);
+        assert.equal(form.items[0].items[0].value, 'Jane');
+        assert.equal(form.items[0].items[1].value, 'Doe');
+        assert.isUndefined(form.items[0].value);
+      });
+    });
+
+    it('should reject unnamed contexts and unsupported multi-resource contexts', function() {
+      const q = LForms.Util.deepCopy(questionnaire);
+      const expression = q.item[0].extension[0].valueExpression;
+      delete expression.name;
+      assert.throws(() => createForm(q)._expressionProcessor.runCalculations(true),
+        'itemPopulationContext requires an expression name');
+      expression.name = 'patientContext';
+      expression.expression = '%questionnaire.contained.ofType(Patient)';
+      q.contained.push({resourceType: 'Patient', id: 'another-patient'});
+      assert.throws(() => createForm(q)._expressionProcessor.runCalculations(true),
+        'itemPopulationContext currently supports at most one resource');
+    });
+  });
+
   describe('%qitem', function() {
     it('should be supported', function(done) {
       // Test by checking that QR.item.answer.value works to return a value (as

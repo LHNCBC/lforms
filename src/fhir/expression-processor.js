@@ -2,9 +2,9 @@
 // There are three types of expressions: FHIRPath, x-fhir-query (to a FHIR
 // server), and CQL (but we do not yet support CQL).
 // Various extensions have an Expression as a value, such as variable,
-// initialExpression, calculatedExpression, and answerExpression.  When the
-// Expression contains a name, that creates a variable which can be used by
-// other Expressions defined either on the same item or a child item.
+// initialExpression, itemPopulationContext, calculatedExpression, and
+// answerExpression. When the Expression contains a name, that creates a variable
+// which can be used by other Expressions defined on the same item or a child item.
 //
 // The general processing pattern is depth-first traversal of the "tree" of the
 // Questionnaire's items, and while we go through the expressions we keep track
@@ -184,9 +184,26 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
      * @param item the item on which the variable is defined
      * @param varName the name of the variable
      * @param newVal the new value of the variable.
+     * @param isPopulationContext whether to normalize a single-resource population context.
      * @return whether the value changed.
      */
-    _updateItemVariable: function (item, varName, newVal) {
+    _updateItemVariable: function (item, varName, newVal, isPopulationContext = false) {
+      if (isPopulationContext && newVal !== undefined) {
+        if (newVal?.resourceType === 'Bundle') {
+          newVal = (newVal.entry || []).filter(entry =>
+            entry.resource && (!entry.search || entry.search.mode === 'match')
+          ).map(entry => entry.resource);
+        }
+        else if (!Array.isArray(newVal)) {
+          newVal = newVal === null ? [] : [newVal];
+        }
+        if (newVal.length > 1) {
+          throw new Error('itemPopulationContext currently supports at most one resource' +
+            (item.linkId ? ' (linkId: ' + item.linkId + ')' : '') +
+            '; automatic population of repeating items is not supported.');
+        }
+        newVal = newVal.length ? newVal[0] : [];
+      }
       const itemVars = this._getItemVariables(item); // creates item._fhirVariables if necessary
       var oldVal = itemVars[varName];
       itemVars[varName] = newVal;
@@ -287,9 +304,10 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
       let sdc = this._fhir.SDC;
       let self = this;
       let fieldChanged = false;
-      // Skip initialExpressions if we are not including those.
+      // Population contexts, like initial expressions, only run during initial population.
       let isInitialExp = ext.url === sdc.fhirExtInitialExp;
-      if (includeInitialExpr || !isInitialExp) {
+      let isPopulationContext = ext.url === sdc.fhirExtItemPopulationContext;
+      if (includeInitialExpr || !(isInitialExp || isPopulationContext)) {
         let isCalcExp = ext.url === sdc.fhirExtCalculatedExp;
         // We only run initialExpression or calculatedExpression
         // on one of the repeating items of the repeating group (the
@@ -316,6 +334,10 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
 
         if (!isCalcExp || !item._userModifiedCalculatedValue) {
           let varName = ext.valueExpression.name; // i.e., a variable name
+          if (isPopulationContext && !varName) {
+            throw new Error('itemPopulationContext requires an expression name' +
+              (item.linkId ? ' (linkId: ' + item.linkId + ')' : '') + '.');
+          }
           let newVal;
           if (ext.valueExpression.language === 'text/fhirpath') {
             newVal = this._evaluateFHIRPath(item,
@@ -333,7 +355,7 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
                   item, ext.url, varName, nv, isCalcExp, currentVals);
                 var vChanged = false;
                 if (varName) {
-                  vChanged = this._updateItemVariable(item, varName, nv);
+                  vChanged = this._updateItemVariable(item, varName, nv, isPopulationContext);
                 }
 
                 if (item._answerListReset) {
@@ -349,7 +371,7 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
                 item, ext.url, varName, newVal, isCalcExp, currentVals);
               fieldChanged = fieldChanged || fChanged;
               if (varName) {
-                this._updateItemVariable(item, varName, newVal);
+                this._updateItemVariable(item, varName, newVal, isPopulationContext);
               }
             }
           }
@@ -408,7 +430,7 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
                     var vChanged = false;
                     if (varName) {
                       vChanged = self._updateItemVariable(item, varName,
-                        newVal);
+                        newVal, isPopulationContext);
                     }
 
                     if (item._answerListReset) {
@@ -533,7 +555,7 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
     _updateItemFromExp(item, expURL, varName, newVal, isCalcExp, currentVals) {
       var fieldChanged = false;
       var sdc = this._fhir.SDC;
-      if (isCalcExp || expURL != sdc.fhirExtVariable) {
+      if (expURL !== sdc.fhirExtVariable && expURL !== sdc.fhirExtItemPopulationContext) {
         if (expURL == sdc.fhirExtAnswerExp)
           fieldChanged = this._setItemListFromFHIRPath(item, newVal);
         else if (expURL == sdc.fhirExtEnableWhenExp) {
