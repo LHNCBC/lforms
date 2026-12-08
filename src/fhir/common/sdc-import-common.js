@@ -313,6 +313,16 @@ function addCommonSDCImportFns(ns) {
     self._processDisplayItemCode(targetItem, qItem);
     self._processEditable(targetItem, qItem);
     self._processFHIRQuestionAndAnswerCardinality(targetItem, qItem);
+    // Population contexts need a separate question and variable scope per resource,
+    // including list questions normally rendered as a single multi-select control.
+    if (qItem.repeats && self._answerRepeats(targetItem) &&
+        qItem.extension?.some(ext => ext.url === self.fhirExtItemPopulationContext)) {
+      targetItem.questionCardinality = {
+        min: qItem.required ? targetItem.answerCardinality.min : "1",
+        max: targetItem.answerCardinality.max
+      };
+      targetItem.answerCardinality = {min: qItem.required ? "1" : "0", max: "1"};
+    }
     self._processDisplayControl(targetItem, qItem);
     self._processDataControl(targetItem, qItem);
     self._processRestrictions(targetItem, qItem);

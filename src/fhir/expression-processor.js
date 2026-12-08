@@ -45,9 +45,8 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
     // An array of pending x-fhir-query results
     this._pendingQueries = [];
 
-    // A hash of calculated values, where the keys are the part of item_.elememntId
-    // minus the final repetition number (so it is shared by instances of
-    // repeating fields).
+    // Calculated values are shared by ordinary repetitions, but tracked separately
+    // for repetitions with individual population contexts.
     this._calculatedValues = {};
 
     // A hash of item._elementId values to "repetition key" values which can be used as
@@ -197,15 +196,15 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
 
 
     /**
-     * Binds population resources to an item or to individual repetitions of a group.
+     * Binds population resources to an item or to individual repetitions.
      * @param item the item defining the population context.
      * @param varName the population context's variable name.
      * @param resources the expression result, possibly a search Bundle.
-     * @return whether the number of group repetitions changed.
+     * @return whether the number of repetitions changed.
      */
     _updateItemPopulationContext: function(item, varName, resources) {
       if (resources === undefined)
-        return false; // An expression error should not remove existing groups.
+        return false; // An expression error should not remove existing repetitions.
       if (resources?.resourceType === 'Bundle') {
         resources = (resources.entry || []).filter(entry =>
           entry.resource && (!entry.search || entry.search.mode === 'match')
@@ -215,28 +214,38 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
         resources = resources === null ? [] : [resources];
       }
 
-      const repeatingGroup = item.dataType === 'SECTION' && item._questionRepeatable;
-      if (!repeatingGroup && resources.length > 1) {
-        throw new Error('Multiple resources from itemPopulationContext require a repeating group' +
+      if (!item._questionRepeatable && resources.length > 1) {
+        throw new Error('Multiple resources from itemPopulationContext require a repeating item' +
           (item.linkId ? ' (linkId: ' + item.linkId + ')' : '') + '.');
       }
 
-      let repetitions = repeatingGroup ? this._lfData._getRepeatingItems(item) : [item];
-      // Keep an empty, editable group when the population expression returns no resources.
+      let repetitions = item._questionRepeatable ? this._lfData._getRepeatingItems(item) : [item];
+      // Keep an editable repetition when the population expression returns no resources.
       const count = Math.max(1, resources.length);
-      const structureChanged = repeatingGroup && repetitions.length !== count;
+      const structureChanged = item._questionRepeatable && repetitions.length !== count;
       if (structureChanged) {
         this._lfData._fillAnswersInRepeatItem(this._lfData._repeatableItems[item.linkId], item);
-        this._lfData.setRepeatingItems(item, Array(count).fill(null));
+        const values = Array.from({length: count}, (_, index) => repetitions[index]?.value ?? null);
+        this._lfData.setRepeatingItems(item, values);
         repetitions = this._lfData._getRepeatingItems(item);
       }
       let variablesChanged = false;
       repetitions.forEach((repetition, index) => {
-        if (this._updateItemVariable(repetition, varName, resources[index] || []))
+        if (this._updateItemVariable(repetition, varName, resources[index] ?? []))
           variablesChanged = true;
       });
       item._varChanged = item._varChanged || variablesChanged;
       return structureChanged;
+    },
+
+
+    /**
+     * Whether an item's repetitions have individual population contexts and answers.
+     * @param item an LForms item.
+     */
+    _hasPopulationContextRepetitions: function(item) {
+      return !!(item._questionRepeatable &&
+        item._fhirExt?.[this._fhir.SDC.fhirExtItemPopulationContext]);
     },
 
 
@@ -334,16 +343,16 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
       let isInitialExp = ext.url === sdc.fhirExtInitialExp;
       let isPopulationContext = ext.url === sdc.fhirExtItemPopulationContext;
       if (includeInitialExpr || !(isInitialExp || isPopulationContext)) {
-        // The first repetition populates the whole group and binds each repetition's context.
-        if (isPopulationContext && item.dataType === 'SECTION' && item._questionRepeatable &&
+        // The first repetition binds the contexts for all repetitions.
+        if (isPopulationContext && item._questionRepeatable &&
             this._lfData.getFirstRepeatingItem(item) !== item) {
           return false;
         }
         let isCalcExp = ext.url === sdc.fhirExtCalculatedExp;
-        // We only run initialExpression or calculatedExpression
-        // on one of the repeating items of the repeating group (the
-        // last one, because there is a flag to mark the last one).
-        if ((isCalcExp || isInitialExp) && item._questionRepeatable && !item._lastRepeatingItem) {
+        // Ordinary repetitions share one expression result collection, evaluated
+        // on the last repetition. Population contexts need a result per repetition.
+        if ((isCalcExp || isInitialExp) && item._questionRepeatable && !item._lastRepeatingItem &&
+            !this._hasPopulationContextRepetitions(item)) {
           return false; // skip to next expression extension for this item
         }
 
@@ -357,7 +366,7 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
         if (isCalcExp && !item._userModifiedCalculatedValue && prevCalcVals) {
           // Get the current values for the item, which might be
           // repeating.
-          currentVals = this._lfData.getItemValues(item);
+          currentVals = this._lfData.getItemValues(item, this._hasPopulationContextRepetitions(item));
           if (!item._answerListReset && !this._equalAnswers(prevCalcVals, currentVals)) {
             item._userModifiedCalculatedValue = true;
           }
@@ -933,8 +942,9 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
      * @return true if the value changed
      */
     _setItemValueFromFHIRPath: function(item, fhirPathRes, isCalcExp, oldVal) {
+      const singleItem = this._hasPopulationContextRepetitions(item);
       if (oldVal === undefined)
-        oldVal = this._lfData.getItemValues(item);
+        oldVal = this._lfData.getItemValues(item, singleItem);
       // If the FHIRPath expression resulted in an error, fhirPathRes is
       // undefined.  TBD - show an error to the user.  I think the safest thing
       // to do here is to leave the item untouched.
@@ -963,10 +973,10 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
           changed = false;
         }
         else if (changed) {
-          var newLastItem = this._lfData.setRepeatingItems(item, newVal, messages, msgSource);
+          var newLastItem = this._lfData.setRepeatingItems(item, newVal, messages, msgSource, singleItem);
         }
         else { // the messages might have changed
-          this._lfData.setRepeatingItemMessages(item, messages, msgSource);
+          this._lfData.setRepeatingItemMessages(item, messages, msgSource, singleItem);
         }
 
         // Store the calculated value.
@@ -978,10 +988,12 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
 
     /**
      *  Returns the key used to store/retrieve the calculated value for a given
-     *  item's repetitions.
+     *  item's repetitions, or its individual population-context repetition.
      * @param item an instance of a repeating item.
      */
     _getRepetitionKey: function(item) {
+      if (this._hasPopulationContextRepetitions(item))
+        return item._elementId;
       var rtn = this._repetitionKeys[item._elementId];
       if (!rtn && item._elementId) {
         var found = item._elementId.match(/\/\d+$/);

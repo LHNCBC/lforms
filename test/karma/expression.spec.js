@@ -1,12 +1,13 @@
 // Tests for ExpressionProcessor
 describe('ExpressionProcessor', function () {
   describe('itemPopulationContext', function() {
-    let questionnaire, repeatingQuestionnaire, container;
+    let questionnaire, repeatingQuestionnaire, repeatingItemsQuestionnaire, container;
 
     before(async function() {
-      [questionnaire, repeatingQuestionnaire] = await Promise.all([
+      [questionnaire, repeatingQuestionnaire, repeatingItemsQuestionnaire] = await Promise.all([
         LForms.jQuery.get('test/data/R4/questionnaire-itemPopulationContext.json'),
-        LForms.jQuery.get('test/data/R4/questionnaire-itemPopulationContext-repeating.json')
+        LForms.jQuery.get('test/data/R4/questionnaire-itemPopulationContext-repeating.json'),
+        LForms.jQuery.get('test/data/R4/questionnaire-itemPopulationContext-repeating-items.json')
       ]);
     });
 
@@ -127,7 +128,7 @@ describe('ExpressionProcessor', function () {
       });
     });
 
-    it('should reject unnamed contexts and multiple resources without a repeating group', function() {
+    it('should reject unnamed contexts and multiple resources without a repeating item', function() {
       const q = LForms.Util.deepCopy(questionnaire);
       const expression = q.item[0].extension[0].valueExpression;
       delete expression.name;
@@ -137,7 +138,7 @@ describe('ExpressionProcessor', function () {
       expression.expression = '%questionnaire.contained.ofType(Patient)';
       q.contained.push({resourceType: 'Patient', id: 'another-patient'});
       assert.throws(() => createForm(q)._expressionProcessor.runCalculations(true),
-        'Multiple resources from itemPopulationContext require a repeating group');
+        'Multiple resources from itemPopulationContext require a repeating item');
     });
 
     describe('repeating groups', function() {
@@ -306,7 +307,130 @@ describe('ExpressionProcessor', function () {
           failure = error;
         }
         assert.instanceOf(failure, Error);
-        assert.include(failure.message, 'Multiple resources from itemPopulationContext require a repeating group');
+        assert.include(failure.message, 'Multiple resources from itemPopulationContext require a repeating item');
+      });
+    });
+
+    describe('repeating questions', function() {
+      ['R4', 'R5'].forEach(function(version) {
+        it('should render per-resource answers and export their child items in ' + version, async function() {
+          await LForms.Util.addFormToPage(repeatingItemsQuestionnaire, container, {fhirVersion: version});
+          assert.equal(container.querySelector('input[id="given-name/1"]').value, 'Jane');
+          assert.equal(container.querySelector('input[id="given-name/2"]').value, 'John');
+          assert.equal(container.querySelector('input[id="family-name/1/1"]').value, 'Doe');
+          assert.equal(container.querySelector('input[id="family-name/2/1"]').value, 'Smith');
+          const qr = LForms.Util.getFormFHIRData('QuestionnaireResponse', version, container);
+          assert.lengthOf(qr.item, 1);
+          assert.deepEqual(qr.item[0].answer.map(answer =>
+            [answer.valueString, answer.item[0].answer[0].valueString]),
+            [['Jane', 'Doe'], ['John', 'Smith']]);
+          const exported = LForms.Util.getFormFHIRData('Questionnaire', version, container);
+          assert.lengthOf(exported.item, 1);
+          assert.isTrue(exported.item[0].repeats);
+          assert.deepEqual(exported.item[0].extension, repeatingItemsQuestionnaire.item[0].extension);
+        });
+      });
+
+      it('should keep an empty answer associated with its resource without removing other repetitions', async function() {
+        const q = LForms.Util.deepCopy(repeatingItemsQuestionnaire);
+        delete q.contained[0].name[0].given;
+        const form = createForm(q);
+        await form._expressionProcessor.runCalculations(true);
+        assert.lengthOf(form.items, 2);
+        assert.isEmpty(form.getItemValues(form.items[0], true));
+        assert.equal(form.items[0].items[0].value, 'Doe');
+        assert.equal(form.items[1].value, 'John');
+        assert.equal(form.items[1].items[0].value, 'Smith');
+        form.items[0]._exprExtensions[0].valueExpression.expression = '{}';
+        await form._expressionProcessor.runCalculations(true);
+        assert.lengthOf(form.items, 1);
+        assert.isEmpty(form.getItemValues(form.items[0]));
+        assert.isEmpty(form.getItemValues(form.items[0].items[0]));
+      });
+
+      ['text/fhirpath', 'application/x-fhir-query'].forEach(function(language) {
+        it('should populate independent answers after an asynchronous ' + language + ' context', async function() {
+          const q = LForms.Util.deepCopy(repeatingItemsQuestionnaire);
+          const expression = q.item[0].extension[0].valueExpression;
+          expression.language = language;
+          if (language === 'application/x-fhir-query') {
+            expression.expression = 'https://example.org/fhir/Patient';
+            mockFetchResults([[/https:\/\/example\.org\/fhir\/Patient/, {
+              resourceType: 'Bundle', type: 'searchset',
+              entry: q.contained.map(resource => ({resource}))
+            }]]);
+          }
+          const form = createForm(q);
+          const processor = form._expressionProcessor;
+          if (language === 'text/fhirpath') {
+            const evaluate = processor._evaluateFHIRPath.bind(processor);
+            processor._evaluateFHIRPath = (...args) => Promise.resolve(evaluate(...args));
+          }
+          await processor.runCalculations(true);
+          assert.deepEqual(form.items.map(item => [item.value, item.items[0].value]),
+            [['Jane', 'Doe'], ['John', 'Smith']]);
+          await processor.runCalculations(true);
+          assert.deepEqual(form.items.map(item => item.value), ['Jane', 'John']);
+          form.items[0].value = 'Alice';
+          form.removeRepeatingItems(form.items[1]);
+          await processor.runCalculations(false);
+          assert.lengthOf(form.items, 1);
+          assert.equal(form.items[0].value, 'Alice');
+        });
+      });
+
+      it('should preserve saved repeating answers instead of repopulating', async function() {
+        const response = {
+          resourceType: 'QuestionnaireResponse', status: 'in-progress',
+          item: [{linkId: 'given-name', answer: [
+            {valueString: 'Alice'}, {valueString: 'Bob'}, {valueString: 'Carol'}
+          ]}]
+        };
+        const definition = LForms.Util.convertFHIRQuestionnaireToLForms(
+          LForms.Util.deepCopy(repeatingItemsQuestionnaire), 'R4');
+        await LForms.Util.addFormToPage(
+          LForms.Util.mergeFHIRDataIntoLForms(response, definition, 'R4'), container);
+        const qr = LForms.Util.getFormFHIRData('QuestionnaireResponse', 'R4', container);
+        assert.deepEqual(qr.item[0].answer.map(answer => answer.valueString), ['Alice', 'Bob', 'Carol']);
+      });
+
+      it('should track calculated answers and user edits independently per population context', async function() {
+        const q = LForms.Util.deepCopy(repeatingItemsQuestionnaire);
+        q.item[0].extension[1].url = LForms.FHIR.R4.SDC.fhirExtCalculatedExp;
+        const form = createForm(q);
+        await form._expressionProcessor.runCalculations(true);
+        assert.deepEqual(form.items.map(item => item.value), ['Jane', 'John']);
+        form.items[0].value = 'Alice';
+        form.items[1]._fhirVariables.patientContext.name[0].given[0] = 'Jack';
+        await form._expressionProcessor.runCalculations(false);
+        assert.deepEqual(form.items.map(item => item.value), ['Alice', 'Jack']);
+      });
+
+      ['string', 'choice'].forEach(function(type) {
+        it('should populate separate single-answer controls for repeating ' + type + ' lists', async function() {
+          const q = LForms.Util.deepCopy(repeatingItemsQuestionnaire);
+          q.item[0].type = type;
+          if (type === 'string') {
+            q.item[0].answerOption = [{valueString: 'Jane'}, {valueString: 'John'}];
+          }
+          else {
+            const codings = [{code: 'J', display: 'Jane'}, {code: 'K', display: 'John'}];
+            q.contained.forEach((patient, index) => patient.maritalStatus = {coding: [codings[index]]});
+            q.item[0].answerOption = codings.map(valueCoding => ({valueCoding}));
+            q.item[0].extension[1].valueExpression.expression = '%patientContext.maritalStatus.coding.first()';
+          }
+          await LForms.Util.addFormToPage(q, container, {fhirVersion: 'R4'});
+          assert.equal(container.querySelector('input[id="given-name/1"]').value, 'Jane');
+          assert.equal(container.querySelector('input[id="given-name/2"]').value, 'John');
+          const qr = LForms.Util.getFormFHIRData('QuestionnaireResponse', 'R4', container);
+          assert.lengthOf(qr.item[0].answer, 2);
+          assert.deepEqual(qr.item[0].answer.map(answer => answer.item[0].answer[0].valueString),
+            ['Doe', 'Smith']);
+          if (type === 'choice')
+            assert.deepEqual(qr.item[0].answer.map(answer => answer.valueCoding.code), ['J', 'K']);
+          else
+            assert.deepEqual(qr.item[0].answer.map(answer => answer.valueString), ['Jane', 'John']);
+        });
       });
     });
   });

@@ -2220,13 +2220,14 @@ export default class LhcFormData {
   /**
    *  Returns an array of the current values for the given item.
    * @param lfItem the LFormsData item.
+   * @param singleItem whether to return only this repetition's values.
    * @return an array of the values for the given item.  The returned values may be part of
    *  the data model, and should not be changed.  For each repetition of the
    *  item, a value will be returned unless the value is empty.
    */
-  getItemValues(lfItem) {
+  getItemValues(lfItem, singleItem = false) {
     let rtn;
-    if (!lfItem._questionRepeatable) {
+    if (singleItem || !lfItem._questionRepeatable) {
       const itemVal = lfItem.value;
 
       // Exclude empty values, because FHIRPath will only return the values that
@@ -3093,10 +3094,11 @@ export default class LhcFormData {
    *  _convertFHIRValues for the format.
    * @param messageSource a string identifier for the source of these messages,
    *  to distinguish them from messages from other sources.
+   * @param singleItem whether to update only this repetition without resizing its siblings.
    * @return if the number if repetitions changes, this will return the new
    *  "last" repetition item; otherwise it will return undefined.
    */
-  setRepeatingItems(item, vals, messages, messageSource) {
+  setRepeatingItems(item, vals, messages, messageSource, singleItem = false) {
     let repetitionCountChanged = false;
     let repetitions;
     let messagesChanged = false;
@@ -3107,7 +3109,7 @@ export default class LhcFormData {
     }
 
     // if the question repeats (not the answer repeats)
-    if (item._questionRepeatable) {
+    if (item._questionRepeatable && !singleItem) {
       // if it has multiple answers
       if (item._parentItem && Array.isArray(item._parentItem.items)) { // not sure this check is needed
         repetitions = this._getRepeatingItems(item);
@@ -3195,11 +3197,12 @@ export default class LhcFormData {
    *  _convertFHIRValues for the format.
    * @param messageSource a string indentifier for the source of these messages,
    *  to distinguish them from messages from other sources.
+   * @param singleItem whether to update messages only on this repetition.
    */
-  setRepeatingItemMessages(item, messages, messageSource) {
+  setRepeatingItemMessages(item, messages, messageSource, singleItem = false) {
     if (!CommonUtils.deepEqual(item._lastComputedMessages, messages)) {
       item._lastComputedRepeatingMessages = messages;
-      if (item._questionRepeatable) {
+      if (item._questionRepeatable && !singleItem) {
         // if it has multiple answers
         if (item._parentItem && Array.isArray(item._parentItem.items)) { // not sure this check is needed
           const repetitions = this._getRepeatingItems(item);
