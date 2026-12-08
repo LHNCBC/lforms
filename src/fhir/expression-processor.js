@@ -127,8 +127,7 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
       return Promise.allSettled(this._pendingQueries).then(function(results) {
         self._pendingQueries = []; // reset
         var varsChanged=false, fieldsChanged=false;
-        for (var i=0, len=results.length;
-             (!varsChanged || !fieldsChanged) && i<len; ++i) {
+        for (var i=0, len=results.length; i<len; ++i) {
           var changes = results[i].value;
           if (changes) {
             varsChanged = varsChanged || changes.variables;
@@ -184,26 +183,9 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
      * @param item the item on which the variable is defined
      * @param varName the name of the variable
      * @param newVal the new value of the variable.
-     * @param isPopulationContext whether to normalize a single-resource population context.
      * @return whether the value changed.
      */
-    _updateItemVariable: function (item, varName, newVal, isPopulationContext = false) {
-      if (isPopulationContext && newVal !== undefined) {
-        if (newVal?.resourceType === 'Bundle') {
-          newVal = (newVal.entry || []).filter(entry =>
-            entry.resource && (!entry.search || entry.search.mode === 'match')
-          ).map(entry => entry.resource);
-        }
-        else if (!Array.isArray(newVal)) {
-          newVal = newVal === null ? [] : [newVal];
-        }
-        if (newVal.length > 1) {
-          throw new Error('itemPopulationContext currently supports at most one resource' +
-            (item.linkId ? ' (linkId: ' + item.linkId + ')' : '') +
-            '; automatic population of repeating items is not supported.');
-        }
-        newVal = newVal.length ? newVal[0] : [];
-      }
+    _updateItemVariable: function (item, varName, newVal) {
       const itemVars = this._getItemVariables(item); // creates item._fhirVariables if necessary
       var oldVal = itemVars[varName];
       itemVars[varName] = newVal;
@@ -211,6 +193,50 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
         item._varChanged = true; // flag for re-running expressions.
       }
       return item._varChanged;
+    },
+
+
+    /**
+     * Binds population resources to an item or to individual repetitions of a group.
+     * @param item the item defining the population context.
+     * @param varName the population context's variable name.
+     * @param resources the expression result, possibly a search Bundle.
+     * @return whether the number of group repetitions changed.
+     */
+    _updateItemPopulationContext: function(item, varName, resources) {
+      if (resources === undefined)
+        return false; // An expression error should not remove existing groups.
+      if (resources?.resourceType === 'Bundle') {
+        resources = (resources.entry || []).filter(entry =>
+          entry.resource && (!entry.search || entry.search.mode === 'match')
+        ).map(entry => entry.resource);
+      }
+      else if (!Array.isArray(resources)) {
+        resources = resources === null ? [] : [resources];
+      }
+
+      const repeatingGroup = item.dataType === 'SECTION' && item._questionRepeatable;
+      if (!repeatingGroup && resources.length > 1) {
+        throw new Error('Multiple resources from itemPopulationContext require a repeating group' +
+          (item.linkId ? ' (linkId: ' + item.linkId + ')' : '') + '.');
+      }
+
+      let repetitions = repeatingGroup ? this._lfData._getRepeatingItems(item) : [item];
+      // Keep an empty, editable group when the population expression returns no resources.
+      const count = Math.max(1, resources.length);
+      const structureChanged = repeatingGroup && repetitions.length !== count;
+      if (structureChanged) {
+        this._lfData._fillAnswersInRepeatItem(this._lfData._repeatableItems[item.linkId], item);
+        this._lfData.setRepeatingItems(item, Array(count).fill(null));
+        repetitions = this._lfData._getRepeatingItems(item);
+      }
+      let variablesChanged = false;
+      repetitions.forEach((repetition, index) => {
+        if (this._updateItemVariable(repetition, varName, resources[index] || []))
+          variablesChanged = true;
+      });
+      item._varChanged = item._varChanged || variablesChanged;
+      return structureChanged;
     },
 
 
@@ -308,6 +334,11 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
       let isInitialExp = ext.url === sdc.fhirExtInitialExp;
       let isPopulationContext = ext.url === sdc.fhirExtItemPopulationContext;
       if (includeInitialExpr || !(isInitialExp || isPopulationContext)) {
+        // The first repetition populates the whole group and binds each repetition's context.
+        if (isPopulationContext && item.dataType === 'SECTION' && item._questionRepeatable &&
+            this._lfData.getFirstRepeatingItem(item) !== item) {
+          return false;
+        }
         let isCalcExp = ext.url === sdc.fhirExtCalculatedExp;
         // We only run initialExpression or calculatedExpression
         // on one of the repeating items of the repeating group (the
@@ -341,7 +372,7 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
           let newVal;
           if (ext.valueExpression.language === 'text/fhirpath') {
             newVal = this._evaluateFHIRPath(item,
-              ext.valueExpression.expression);
+              ext.valueExpression.expression, isPopulationContext ? varName : undefined);
 
             if (newVal instanceof Promise) {
               if (varName) {
@@ -353,9 +384,9 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
                 // update the variable if there was a name defined.
                 var fChanged = this._updateItemFromExp(
                   item, ext.url, varName, nv, isCalcExp, currentVals);
-                var vChanged = false;
-                if (varName) {
-                  vChanged = this._updateItemVariable(item, varName, nv, isPopulationContext);
+                var vChanged = isPopulationContext && item._varChanged;
+                if (varName && !isPopulationContext) {
+                  vChanged = this._updateItemVariable(item, varName, nv);
                 }
 
                 if (item._answerListReset) {
@@ -370,8 +401,8 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
               var fChanged = this._updateItemFromExp(
                 item, ext.url, varName, newVal, isCalcExp, currentVals);
               fieldChanged = fieldChanged || fChanged;
-              if (varName) {
-                this._updateItemVariable(item, varName, newVal, isPopulationContext);
+              if (varName && !isPopulationContext) {
+                this._updateItemVariable(item, varName, newVal);
               }
             }
           }
@@ -393,7 +424,8 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
                 /\{\{([^}]+)\}\}/g,
                 function(match, fpExp) {
                   // Replace the FHIRPath with the evaluated expressions
-                  return Promise.resolve(self._evaluateFHIRPath(item, fpExp))
+                  return Promise.resolve(self._evaluateFHIRPath(item, fpExp,
+                    isPopulationContext ? varName : undefined))
                     .then(r => {
                       let result = r[0];
                       if (result === null || result === undefined) {
@@ -427,10 +459,10 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
                     // update the variable if there was a name defined.
                     var fChanged = self._updateItemFromExp(
                       item, ext.url, varName, newVal, isCalcExp, currentVals);
-                    var vChanged = false;
-                    if (varName) {
+                    var vChanged = isPopulationContext && item._varChanged;
+                    if (varName && !isPopulationContext) {
                       vChanged = self._updateItemVariable(item, varName,
-                        newVal, isPopulationContext);
+                        newVal);
                     }
 
                     if (item._answerListReset) {
@@ -555,7 +587,9 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
     _updateItemFromExp(item, expURL, varName, newVal, isCalcExp, currentVals) {
       var fieldChanged = false;
       var sdc = this._fhir.SDC;
-      if (expURL !== sdc.fhirExtVariable && expURL !== sdc.fhirExtItemPopulationContext) {
+      if (expURL === sdc.fhirExtItemPopulationContext)
+        return this._updateItemPopulationContext(item, varName, newVal);
+      if (expURL !== sdc.fhirExtVariable) {
         if (expURL == sdc.fhirExtAnswerExp)
           fieldChanged = this._setItemListFromFHIRPath(item, newVal);
         else if (expURL == sdc.fhirExtEnableWhenExp) {
@@ -586,9 +620,11 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
      * @param item either an LFormsData or an item from an LFormsData.
      * @param expression the FHIRPath to evaluate with the context of item's
      *  equivalent node in the QuestionnaireResponse.
+     * @param populationContextName a context being defined, whose own binding
+     *  must not shadow an ancestor's context during evaluation.
      * @returns the result of the expression.
      */
-    _evaluateFHIRPath: function(item, expression) {
+    _evaluateFHIRPath: function(item, expression, populationContextName) {
       var fhirPathVal;
       // Find the item-level fhirpathVars
       var itemVars = this._itemWithVars(item)._fhirVariables;
@@ -598,6 +634,14 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
         var fVars = {};
         for (var k in itemVars)
           fVars[k] = itemVars[k];
+        if (populationContextName) {
+          delete fVars[populationContextName];
+          if (item._parentItem) {
+            const parentVars = this._itemWithVars(item._parentItem)._fhirVariables;
+            if (populationContextName in parentVars)
+              fVars[populationContextName] = parentVars[populationContextName];
+          }
+        }
         let contextNode, base;
         if (item._elementId) {
           contextNode = this._elemIDToQRItem[item._elementId];

@@ -1,0 +1,77 @@
+{
+  "resourceType": "Questionnaire",
+  "id": "item-population-context-repeating-example",
+  "status": "draft",
+  "title": "Repeating patient name prepopulation",
+  "description": "A self-contained example of automatic repeating-group population using itemPopulationContext and initialExpression. The population expression returns two contained Patients, creating one patient group per resource. Each repetition binds patientContext to its own Patient, and its child questions initialize to Jane Doe or John Smith. Requires support for multi-resource itemPopulationContext results.",
+  "contained": [
+    {
+      "resourceType": "Patient",
+      "id": "example-patient-1",
+      "name": [
+        {
+          "given": ["Jane"],
+          "family": "Doe"
+        }
+      ]
+    },
+    {
+      "resourceType": "Patient",
+      "id": "example-patient-2",
+      "name": [
+        {
+          "given": ["John"],
+          "family": "Smith"
+        }
+      ]
+    }
+  ],
+  "item": [
+    {
+      "linkId": "patient",
+      "text": "Patient",
+      "type": "group",
+      "repeats": true,
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemPopulationContext",
+          "valueExpression": {
+            "name": "patientContext",
+            "language": "text/fhirpath",
+            "expression": "%questionnaire.contained.ofType(Patient)"
+          }
+        }
+      ],
+      "item": [
+        {
+          "linkId": "given-name",
+          "text": "Given name",
+          "type": "string",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+              "valueExpression": {
+                "language": "text/fhirpath",
+                "expression": "%patientContext.name.first().given.first()"
+              }
+            }
+          ]
+        },
+        {
+          "linkId": "family-name",
+          "text": "Family name",
+          "type": "string",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+              "valueExpression": {
+                "language": "text/fhirpath",
+                "expression": "%patientContext.name.first().family"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,10 +1,13 @@
 // Tests for ExpressionProcessor
 describe('ExpressionProcessor', function () {
   describe('itemPopulationContext', function() {
-    let questionnaire, container;
+    let questionnaire, repeatingQuestionnaire, container;
 
     before(async function() {
-      questionnaire = await LForms.jQuery.get('test/data/R4/questionnaire-itemPopulationContext.json');
+      [questionnaire, repeatingQuestionnaire] = await Promise.all([
+        LForms.jQuery.get('test/data/R4/questionnaire-itemPopulationContext.json'),
+        LForms.jQuery.get('test/data/R4/questionnaire-itemPopulationContext-repeating.json')
+      ]);
     });
 
     beforeEach(function() {
@@ -112,8 +115,8 @@ describe('ExpressionProcessor', function () {
         const processor = form._expressionProcessor;
         if (language === 'text/fhirpath') {
           const evaluate = processor._evaluateFHIRPath.bind(processor);
-          processor._evaluateFHIRPath = (item, expr) => {
-            const result = evaluate(item, expr);
+          processor._evaluateFHIRPath = (item, expr, contextName) => {
+            const result = evaluate(item, expr, contextName);
             return expr === expression.expression ? Promise.resolve(result) : result;
           };
         }
@@ -124,7 +127,7 @@ describe('ExpressionProcessor', function () {
       });
     });
 
-    it('should reject unnamed contexts and unsupported multi-resource contexts', function() {
+    it('should reject unnamed contexts and multiple resources without a repeating group', function() {
       const q = LForms.Util.deepCopy(questionnaire);
       const expression = q.item[0].extension[0].valueExpression;
       delete expression.name;
@@ -134,7 +137,177 @@ describe('ExpressionProcessor', function () {
       expression.expression = '%questionnaire.contained.ofType(Patient)';
       q.contained.push({resourceType: 'Patient', id: 'another-patient'});
       assert.throws(() => createForm(q)._expressionProcessor.runCalculations(true),
-        'itemPopulationContext currently supports at most one resource');
+        'Multiple resources from itemPopulationContext require a repeating group');
+    });
+
+    describe('repeating groups', function() {
+      ['R4', 'R5'].forEach(function(version) {
+        it('should render and export one group per Patient in ' + version, async function() {
+          await LForms.Util.addFormToPage(repeatingQuestionnaire, container, {fhirVersion: version});
+          assert.equal(container.querySelector('input[id="given-name/1/1"]').value, 'Jane');
+          assert.equal(container.querySelector('input[id="family-name/1/1"]').value, 'Doe');
+          assert.equal(container.querySelector('input[id="given-name/2/1"]').value, 'John');
+          assert.equal(container.querySelector('input[id="family-name/2/1"]').value, 'Smith');
+          const qr = LForms.Util.getFormFHIRData('QuestionnaireResponse', version, container);
+          assert.lengthOf(qr.item, 2);
+          assert.deepEqual(qr.item.map(group => group.item.map(item => item.answer[0].valueString)),
+            [['Jane', 'Doe'], ['John', 'Smith']]);
+          qr.item.forEach(group => assert.isUndefined(group.answer));
+          const exported = LForms.Util.getFormFHIRData('Questionnaire', version, container);
+          assert.lengthOf(exported.item, 1);
+          assert.isTrue(exported.item[0].repeats);
+          assert.deepEqual(exported.item[0].extension, repeatingQuestionnaire.item[0].extension);
+        });
+      });
+
+      it('should remain stable on another initialization pass and preserve later edits and removals', async function() {
+        const form = createForm(repeatingQuestionnaire);
+        const processor = form._expressionProcessor;
+        await processor.runCalculations(true);
+        await processor.runCalculations(true);
+        assert.lengthOf(form.items, 2);
+        assert.deepEqual(form.items.map(group => group._fhirVariables.patientContext.id),
+          ['example-patient-1', 'example-patient-2']);
+        form.items[0].items[0].value = 'Alice';
+        form.removeRepeatingItems(form.items[1]);
+        await processor.runCalculations(false);
+        assert.lengthOf(form.items, 1);
+        assert.equal(form.items[0].items[0].value, 'Alice');
+        const added = form.addRepeatingItems(form.items[0]);
+        await processor.runCalculations(false);
+        assert.lengthOf(form.items, 2);
+        assert.isEmpty(form.getItemValues(added.items[0]));
+        assert.isEmpty(form.getItemValues(added.items[1]));
+      });
+
+      it('should not add population groups when loading a saved response', async function() {
+        const response = {
+          resourceType: 'QuestionnaireResponse',
+          status: 'in-progress',
+          item: [{
+            linkId: 'patient',
+            item: [{linkId: 'given-name', answer: [{valueString: 'Alice'}]}]
+          }]
+        };
+        const definition = LForms.Util.convertFHIRQuestionnaireToLForms(
+          LForms.Util.deepCopy(repeatingQuestionnaire), 'R4');
+        const merged = LForms.Util.mergeFHIRDataIntoLForms(response, definition, 'R4');
+        await LForms.Util.addFormToPage(merged, container);
+        assert.equal(container.querySelector('input[id="given-name/1/1"]').value, 'Alice');
+        assert.equal(container.querySelector('input[id="family-name/1/1"]').value, '');
+        assert.isNull(container.querySelector('input[id="given-name/2/1"]'));
+      });
+
+      it('should resize to one group or an empty editable group as the context changes', async function() {
+        const form = createForm(repeatingQuestionnaire);
+        const processor = form._expressionProcessor;
+        await processor.runCalculations(true);
+        const expression = form.items[0]._exprExtensions[0].valueExpression;
+        expression.expression += ".where(id = 'example-patient-2')";
+        await processor.runCalculations(true);
+        assert.lengthOf(form.items, 1);
+        assert.equal(form.items[0].items[0].value, 'John');
+        expression.expression = '{}';
+        await processor.runCalculations(true);
+        assert.lengthOf(form.items, 1);
+        assert.deepEqual(form.items[0]._fhirVariables.patientContext, []);
+        form.items[0].items.forEach(item => assert.isEmpty(form.getItemValues(item)));
+      });
+
+      ['text/fhirpath', 'application/x-fhir-query'].forEach(function(language) {
+        it('should populate all groups from an asynchronous ' + language + ' result', async function() {
+          const q = LForms.Util.deepCopy(repeatingQuestionnaire);
+          const expression = q.item[0].extension[0].valueExpression;
+          expression.language = language;
+          if (language === 'application/x-fhir-query') {
+            expression.expression = 'https://example.org/fhir/Patient';
+            mockFetchResults([[/https:\/\/example\.org\/fhir\/Patient/, {
+              resourceType: 'Bundle',
+              type: 'searchset',
+              entry: q.contained.map(resource => ({resource, search: {mode: 'match'}}))
+            }]]);
+          }
+          const form = createForm(q);
+          const processor = form._expressionProcessor;
+          if (language === 'text/fhirpath') {
+            const evaluate = processor._evaluateFHIRPath.bind(processor);
+            processor._evaluateFHIRPath = (item, expr, contextName) => {
+              const result = evaluate(item, expr, contextName);
+              return expr === expression.expression ? Promise.resolve(result) : result;
+            };
+          }
+          await processor.runCalculations(true);
+          assert.lengthOf(form.items, 2);
+          assert.deepEqual(form.items.map(group => group.items.map(item => item.value)),
+            [['Jane', 'Doe'], ['John', 'Smith']]);
+        });
+      });
+
+      ['text/fhirpath', 'application/x-fhir-query'].forEach(function(language) {
+        it('should scope nested populations with shadowed names under a ' + language + ' context', async function() {
+          const q = LForms.Util.deepCopy(repeatingQuestionnaire);
+          q.contained.push(...[
+            ['relative-1', 'example-patient-1', 'Alice'],
+            ['relative-2', 'example-patient-1', 'Bob'],
+            ['relative-3', 'example-patient-2', 'Carol']
+          ].map(([id, patient, given]) => ({
+            resourceType: 'RelatedPerson', id,
+            patient: {reference: 'Patient/' + patient},
+            name: [{given: [given]}]
+          })));
+          const nestedGroup = LForms.Util.deepCopy(q.item[0]);
+          nestedGroup.linkId = 'relative';
+          nestedGroup.text = 'Relative';
+          nestedGroup.extension[0].valueExpression.expression =
+            "%questionnaire.contained.ofType(RelatedPerson).where(patient.reference = ('Patient/' & %patientContext.id))";
+          nestedGroup.item.forEach(item => item.linkId = 'relative-' + item.linkId);
+          q.item[0].item.push(nestedGroup);
+          if (language === 'application/x-fhir-query') {
+            Object.assign(q.item[0].extension[0].valueExpression, {
+              language, expression: 'https://example.org/fhir/Patient'
+            });
+            mockFetchResults([[/https:\/\/example\.org\/fhir\/Patient/, {
+              resourceType: 'Bundle', type: 'searchset',
+              entry: q.contained.filter(resource => resource.resourceType === 'Patient')
+                .map(resource => ({resource}))
+            }]]);
+          }
+          const form = createForm(q);
+          await form._expressionProcessor.runCalculations(true);
+          assert.lengthOf(form.items, 2);
+          assert.deepEqual(form.items.map(group => group.items[0].value), ['Jane', 'John']);
+          assert.deepEqual(form.items.map(group => group.items
+            .filter(item => item.linkId === 'relative')
+            .map(relative => relative.items[0].value)), [['Alice', 'Bob'], ['Carol']]);
+        });
+      });
+
+      it('should report other population errors even when an asynchronous query adds groups', async function() {
+        const q = LForms.Util.deepCopy(repeatingQuestionnaire);
+        Object.assign(q.item[0].extension[0].valueExpression, {
+          language: 'application/x-fhir-query',
+          expression: 'https://example.org/fhir/Patient'
+        });
+        const invalidGroup = LForms.Util.deepCopy(q.item[0]);
+        invalidGroup.linkId = 'non-repeating';
+        invalidGroup.repeats = false;
+        invalidGroup.item.forEach(item => item.linkId = 'non-repeating-' + item.linkId);
+        q.item.push(invalidGroup);
+        mockFetchResults([[/https:\/\/example\.org\/fhir\/Patient/, {
+          resourceType: 'Bundle', type: 'searchset',
+          entry: q.contained.map(resource => ({resource}))
+        }]]);
+        const form = createForm(q);
+        let failure;
+        try {
+          await form._expressionProcessor.runCalculations(true);
+        }
+        catch (error) {
+          failure = error;
+        }
+        assert.instanceOf(failure, Error);
+        assert.include(failure.message, 'Multiple resources from itemPopulationContext require a repeating group');
+      });
     });
   });
 

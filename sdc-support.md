@@ -78,13 +78,17 @@ fields.
 * launchContext
 * variable
 * initialExpression
-* itemPopulationContext: single-resource contexts on the Questionnaire or its
-  items, available by expression name to initialExpression on that item and its
-  descendants. Evaluated only during initial population, not when loading saved
-  responses or editing answers. FHIRPath and x-fhir-query are supported; search
-  Bundles use matching resources. Multi-resource results are reported as errors.
-  See `test/data/R4/questionnaire-itemPopulationContext.json` for a self-contained
-  example.
+* itemPopulationContext: contexts on the Questionnaire or its items, available by
+  expression name to initialExpression on that item and its descendants.
+  Repeating groups automatically create one repetition per resource, each with
+  its own context; nested repeating groups are supported. Empty results leave
+  one blank group available for entry. Evaluated only during initial population,
+  not when loading saved responses or editing answers. FHIRPath and x-fhir-query
+  are supported; search Bundles use matching resources. Multiple resources
+  require a repeating group.
+  See `test/data/R4/questionnaire-itemPopulationContext.json` and
+  `test/data/R4/questionnaire-itemPopulationContext-repeating.json` for
+  self-contained examples.
 
 ### Form Data Extraction
 See https://build.fhir.org/ig/HL7/sdc/extraction.html for descriptions of these
@@ -135,8 +139,7 @@ fields.
 ### Form Population
 See https://build.fhir.org/ig/HL7/sdc/populate.html for descriptions of these
 fields.
-* itemPopulationContext: automatic population of repeating items from multiple
-  resources.
+* itemPopulationContext: multi-resource population of repeating non-group items.
 * candidateExpression
 * contextExpression
 * sourceQueries
