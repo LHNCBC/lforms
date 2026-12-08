@@ -300,6 +300,7 @@ function addSDCImportFns(ns) {
       lfItem.questionCardinality = questionCardinality;
     if (answerCardinality)
       lfItem.answerCardinality = answerCardinality;
+    self._processPopulationContextCardinality(lfItem, qItem);
   };
 
 

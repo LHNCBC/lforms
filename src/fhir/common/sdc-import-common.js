@@ -313,16 +313,6 @@ function addCommonSDCImportFns(ns) {
     self._processDisplayItemCode(targetItem, qItem);
     self._processEditable(targetItem, qItem);
     self._processFHIRQuestionAndAnswerCardinality(targetItem, qItem);
-    // Population contexts need a separate question and variable scope per resource,
-    // including list questions normally rendered as a single multi-select control.
-    if (qItem.repeats && self._answerRepeats(targetItem) &&
-        qItem.extension?.some(ext => ext.url === self.fhirExtItemPopulationContext)) {
-      targetItem.questionCardinality = {
-        min: qItem.required ? targetItem.answerCardinality.min : "1",
-        max: targetItem.answerCardinality.max
-      };
-      targetItem.answerCardinality = {min: qItem.required ? "1" : "0", max: "1"};
-    }
     self._processDisplayControl(targetItem, qItem);
     self._processDataControl(targetItem, qItem);
     self._processRestrictions(targetItem, qItem);
@@ -338,6 +328,25 @@ function addCommonSDCImportFns(ns) {
     if (self._processDisabledDisplay) self._processDisabledDisplay(targetItem, qItem);
 
     return targetItem;
+  };
+
+
+  /**
+   * Give population-context list questions a separate repetition and variable
+   * scope per resource, instead of a single multi-select control.
+   * @param lfItem the LForms item with its question and answer cardinalities set.
+   * @param qItem the source Questionnaire item.
+   * @private
+   */
+  self._processPopulationContextCardinality = function(lfItem, qItem) {
+    if (qItem.repeats && self._answerRepeats(lfItem) &&
+        qItem.extension?.some(ext => ext.url === self.fhirExtItemPopulationContext)) {
+      lfItem.questionCardinality = {
+        min: qItem.required ? lfItem.answerCardinality.min : "1",
+        max: lfItem.answerCardinality.max
+      };
+      lfItem.answerCardinality = {min: qItem.required ? "1" : "0", max: "1"};
+    }
   };
 
 
