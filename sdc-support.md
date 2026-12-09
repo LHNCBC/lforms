@@ -78,20 +78,7 @@ fields.
 * launchContext
 * variable
 * initialExpression
-* itemPopulationContext: contexts on the Questionnaire or its items, available by
-  expression name to initialExpression on that item and its descendants.
-  Repeating groups and questions automatically create one repetition per resource,
-  each with its own context and independently populated answers; nested items are
-  supported. List questions with this extension use separate single-answer
-  controls rather than one multi-select control. Empty results leave one
-  editable repetition available for entry. Evaluated only during initial population,
-  not when loading saved responses or editing answers. FHIRPath and x-fhir-query
-  are supported; search Bundles use matching resources. Multiple resources
-  require a repeating item.
-  See `test/data/R4/questionnaire-itemPopulationContext.json`,
-  `test/data/R4/questionnaire-itemPopulationContext-repeating.json`, and
-  `test/data/R4/questionnaire-itemPopulationContext-repeating-items.json` for
-  single-context, repeating-group, and repeating-question examples.
+* itemPopulationContext
 
 ### Form Data Extraction
 See https://build.fhir.org/ig/HL7/sdc/extraction.html for descriptions of these

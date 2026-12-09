@@ -225,12 +225,15 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
       const structureChanged = item._questionRepeatable && repetitions.length !== count;
       if (structureChanged) {
         this._lfData._fillAnswersInRepeatItem(this._lfData._repeatableItems[item.linkId], item);
+        // If population context "resources" have more count than current "repetitions", bump the repeating items count
+        // to that of "resources", filling with null values for the gap.
         const values = Array.from({length: count}, (_, index) => repetitions[index]?.value ?? null);
         this._lfData.setRepeatingItems(item, values);
         repetitions = this._lfData._getRepeatingItems(item);
       }
       let variablesChanged = false;
       repetitions.forEach((repetition, index) => {
+        // Now update the repeating items with "resources" data. Null values from above will also be filled.
         if (this._updateItemVariable(repetition, varName, resources[index] ?? []))
           variablesChanged = true;
       });
