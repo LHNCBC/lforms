@@ -6,9 +6,10 @@ This project follows [Semantic Versioning](http://semver.org/).
 ### Added
 - Support for itemPopulationContext: contexts on the Questionnaire or its items,
   available by expression name to initialExpression on that item and its descendants.
-  Repeating groups and questions automatically create one repetition per resource,
-  each with its own context and independently populated answers. Multiple resources
-  require a repeating item.
+  Multiple resources require a repeating item. Repeating groups and questions 
+  automatically create one repetition per resource, each with its own context and
+  independently populated answers. An initialExpression or calculatedExpression
+  returning multiple answers for one such repetition is reported as an error.
 
 ## [44.3.2] 2026-12-01
 ### Fixed

@@ -953,6 +953,10 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
       // to do here is to leave the item untouched.
       var changed = false;
       if (fhirPathRes !== undefined) {
+        if (singleItem && !item._multipleAnswers && fhirPathRes.length > 1) {
+          throw new Error('An expression on an itemPopulationContext repetition must return at most one answer' +
+            ' (linkId: ' + item.linkId + ').');
+        }
         var [newVal, messages] = this._fhir.SDC._convertFHIRValues(item, fhirPathRes);
         var nonEmptyNewVal = newVal.filter(x=>!LForms.Util.isItemValueEmpty(x));
         // A two-state checkbox cannot represent an unanswered value.  Normalize
