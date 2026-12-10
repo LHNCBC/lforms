@@ -224,12 +224,18 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
       const count = Math.max(1, resources.length);
       const structureChanged = item._questionRepeatable && repetitions.length !== count;
       if (structureChanged) {
+        const previousCount = repetitions.length;
         this._lfData._fillAnswersInRepeatItem(this._lfData._repeatableItems[item.linkId], item);
         // If population context "resources" have more count than current "repetitions", bump the repeating items count
         // to that of "resources", filling with null values for the gap.
         const values = Array.from({length: count}, (_, index) => repetitions[index]?.value ?? null);
         this._lfData.setRepeatingItems(item, values);
         repetitions = this._lfData._getRepeatingItems(item);
+        if (!this._lfData.hasSavedData && count > previousCount) {
+          repetitions.slice(previousCount).forEach(repetition =>
+            this._initializePopulationDefaults(repetition));
+          this._lfData._checkFormControls();
+        }
       }
       let variablesChanged = false;
       repetitions.forEach((repetition, index) => {
@@ -239,6 +245,21 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
       });
       item._varChanged = item._varChanged || variablesChanged;
       return structureChanged;
+    },
+
+
+    /**
+     * Applies static initial answers to a newly created population repetition
+     * and its descendants, before their expressions are evaluated.
+     * @param item the new repetition or one of its descendants.
+     */
+    _initializePopulationDefaults: function(item) {
+      if (item._hasAnswerList)
+        this._lfData._resetItemValueWithAnswers(item);
+      else
+        this._lfData._lfItemValueFromDefaultAnswer(item);
+      if (item.items)
+        item.items.forEach(child => this._initializePopulationDefaults(child));
     },
 
 

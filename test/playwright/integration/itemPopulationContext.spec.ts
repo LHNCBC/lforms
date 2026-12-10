@@ -1,9 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
-import { addFormToPage, byId, waitForLFormsReady } from '../support/lforms-helpers';
+import { addFormToPage, answerId, byId, waitForLFormsReady } from '../support/lforms-helpers';
+import populationQuestionnaire from '../../data/R4/questionnaire-itemPopulationContext-repeating.json';
 
 declare const LForms: {
   Util: {
     getFormFHIRData(resourceType: 'QuestionnaireResponse', version: 'R4', container: string): unknown;
+    addFormToPage(form: unknown, container: string, options?: { fhirVersion: 'R4' }): Promise<void>;
+    convertFHIRQuestionnaireToLForms(questionnaire: unknown, version: 'R4'): unknown;
+    mergeFHIRDataIntoLForms(response: unknown, form: unknown, version: 'R4'): unknown;
   };
 };
 
@@ -12,10 +16,144 @@ async function getResponse(page: Page) {
     LForms.Util.getFormFHIRData('QuestionnaireResponse', 'R4', 'formContainer'));
 }
 
+async function loadPopulationForm(page: Page, items: unknown[], response?: unknown) {
+  const questionnaire = { ...populationQuestionnaire, item: items };
+  await page.evaluate(async ({ questionnaire, response }) => {
+    if (response) {
+      const definition = LForms.Util.convertFHIRQuestionnaireToLForms(questionnaire, 'R4');
+      const merged = LForms.Util.mergeFHIRDataIntoLForms(response, definition, 'R4');
+      await LForms.Util.addFormToPage(merged, 'formContainer');
+    }
+    else {
+      await LForms.Util.addFormToPage(questionnaire, 'formContainer', { fhirVersion: 'R4' });
+    }
+  }, { questionnaire, response });
+  await expect(page.locator('#formContainer .lhc-form-title')).toBeVisible();
+}
+
 test.describe('itemPopulationContext', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/test/pages/addFormToPageTest.html');
     await waitForLFormsReady(page);
+  });
+
+  test('should initialize nested defaults in every automatically populated group', async ({ page }) => {
+    const group = populationQuestionnaire.item[0];
+    await loadPopulationForm(page, [{
+      ...group,
+      item: [...group.item, {
+        linkId: 'defaults', type: 'group', item: [
+          { linkId: 'consent', type: 'boolean', initial: [{ valueBoolean: true }] },
+          { linkId: 'declined', type: 'boolean', initial: [{ valueBoolean: false }] },
+          { linkId: 'count', type: 'integer', initial: [{ valueInteger: 0 }] },
+          { linkId: 'date', type: 'date', initial: [{ valueDate: '2026-12-09' }] },
+          {
+            linkId: 'choice', type: 'choice',
+            answerOption: [{
+              valueCoding: { code: 'yes', display: 'Yes' }, initialSelected: true
+            }]
+          }
+        ]
+      }]
+    }]);
+
+    await expect(page.locator('#formContainer input[id^="given-name/"]')).toHaveCount(2);
+    await expect(byId(page, 'given-name/1/1')).toHaveValue('Jane');
+    await expect(byId(page, 'given-name/2/1')).toHaveValue('John');
+    for (const repetition of [1, 2]) {
+      await expect(byId(page, `count/${repetition}/1/1`)).toHaveValue('0');
+      await expect(byId(page, `choice/${repetition}/1/1`)).toHaveValue('Yes');
+    }
+    const defaults = {
+      linkId: 'defaults',
+      item: [
+        { linkId: 'consent', answer: [{ valueBoolean: true }] },
+        { linkId: 'declined', answer: [{ valueBoolean: false }] },
+        { linkId: 'count', answer: [{ valueInteger: 0 }] },
+        { linkId: 'date', answer: [{ valueDate: '2026-12-09' }] },
+        { linkId: 'choice', answer: [{ valueCoding: { code: 'yes', display: 'Yes' } }] }
+      ]
+    };
+    await expect.poll(() => getResponse(page)).toMatchObject({
+      item: [
+        { linkId: 'patient', item: [{ linkId: 'given-name' }, { linkId: 'family-name' }, defaults] },
+        { linkId: 'patient', item: [{ linkId: 'given-name' }, { linkId: 'family-name' }, defaults] }
+      ]
+    });
+  });
+
+  test('should initialize newly populated questions and preserve edits and manual additions', async ({ page }) => {
+    const { linkId, text, repeats, extension } = populationQuestionnaire.item[0];
+    await loadPopulationForm(page, [{
+      linkId, text, repeats, extension, type: 'string', initial: [{ valueString: 'Initial' }]
+    }]);
+    await expect(page.locator('#formContainer input[id^="patient/"]')).toHaveCount(2);
+    await expect(byId(page, 'patient/1')).toHaveValue('Initial');
+    await expect(byId(page, 'patient/2')).toHaveValue('Initial');
+
+    await byId(page, 'patient/1').fill('Edited');
+    await byId(page, 'patient/1').press('Tab');
+    await byId(page, 'add-patient/2').click();
+    await expect(page.locator('#formContainer input[id^="patient/"]')).toHaveCount(3);
+    await byId(page, 'patient/2').fill('');
+    await byId(page, 'patient/2').press('Tab');
+
+    await expect(page.locator('#formContainer input[id^="patient/"]')).toHaveCount(3);
+    await expect(byId(page, 'patient/1')).toHaveValue('Edited');
+    await expect(byId(page, 'patient/2')).toHaveValue('');
+    await expect(byId(page, 'patient/3')).toHaveValue('');
+    await expect.poll(() => getResponse(page)).toMatchObject({
+      item: [{ linkId: 'patient', answer: [{ valueString: 'Edited' }] }]
+    });
+  });
+
+  test('should populate groups with static defaults and blank questions without initial expressions', async ({ page }) => {
+    await loadPopulationForm(page, [{
+      ...populationQuestionnaire.item[0],
+      item: [
+        { linkId: 'status', type: 'string', initial: [{ valueString: 'Pending' }] },
+        { linkId: 'notes', type: 'string' }
+      ]
+    }]);
+    await expect(page.locator('#formContainer input[id^="status/"]')).toHaveCount(2);
+    await expect(page.locator('#formContainer input[id^="notes/"]')).toHaveCount(2);
+    for (const repetition of [1, 2]) {
+      await expect(byId(page, `status/${repetition}/1`)).toHaveValue('Pending');
+      await expect(byId(page, `notes/${repetition}/1`)).toHaveValue('');
+    }
+  });
+
+  test('should not apply defaults or add repetitions when loading saved answers', async ({ page }) => {
+    const group = populationQuestionnaire.item[0];
+    const response = {
+      resourceType: 'QuestionnaireResponse', status: 'in-progress',
+      item: [{
+        linkId: 'patient',
+        item: [
+          { linkId: 'given-name', answer: [{ valueString: 'Alice' }] },
+          { linkId: 'consent' }
+        ]
+      }]
+    };
+    await loadPopulationForm(page, [{
+      ...group,
+      item: [...group.item, {
+        linkId: 'consent', type: 'boolean', initial: [{ valueBoolean: true }]
+      }]
+    }], response);
+    await expect(page.locator('#formContainer input[id^="given-name/"]')).toHaveCount(1);
+    await expect(byId(page, 'given-name/1/1')).toHaveValue('Alice');
+    await expect(byId(page, 'family-name/1/1')).toHaveValue('');
+    await expect(byId(page, answerId('consent/1/1', 'null')).locator('input')).toBeChecked();
+    const exported = await getResponse(page);
+    expect(exported).toMatchObject({
+      item: [{
+        linkId: 'patient',
+        item: [
+          { linkId: 'given-name', answer: [{ valueString: 'Alice' }] }
+        ]
+      }]
+    });
   });
 
   test('should populate child questions from a single-resource group context', async ({ page }) => {
