@@ -257,6 +257,7 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
       if (item._questionRepeatable && item.defaultAnswers &&
           !this._hasPopulationContextRepetitions(item) &&
           this._lfData.getFirstRepeatingItem(item) === item) {
+        this._lfData._fillAnswersInRepeatItem(this._lfData._repeatableItems[item.linkId], item);
         this._lfData.setRepeatingItems(item, item.defaultAnswers.map(() => null));
         this._lfData._getRepeatingItems(item).forEach((repetition, index) => {
           repetition.defaultAnswer = LForms.Util.deepCopy(item.defaultAnswers[index]);

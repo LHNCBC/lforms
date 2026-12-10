@@ -135,12 +135,40 @@ test.describe('itemPopulationContext', () => {
 
   test('should restore all repeating child initial answers in every populated group', async ({ page }) => {
     const group = populationQuestionnaire.item[0];
+    const system = 'http://example.org/child-options';
+    const coding = { system, code: 'yes', display: 'Yes' };
+    await page.route('https://example.org/child-terminology/ValueSet/$expand?**', route =>
+      route.fulfill({
+        json: {
+          resourceType: 'ValueSet',
+          status: 'active',
+          expansion: {
+            identifier: 'child-options', timestamp: '2026-12-10T00:00:00Z',
+            contains: [coding, { system, code: 'no', display: 'No' }]
+          }
+        }
+      }));
     await loadPopulationForm(page, [{
       ...group,
       item: [...group.item,
         {
           linkId: 'defaults', type: 'string', repeats: true,
-          initial: [{ valueString: 'First' }, { valueString: 'Second' }]
+          initial: [{ valueString: 'First' }, { valueString: 'Second' }],
+          item: [{
+            linkId: 'choice', text: 'Choice', type: 'choice',
+            code: [coding],
+            answerValueSet: 'http://example.org/child-options',
+            extension: [
+              {
+                url: 'http://hl7.org/fhir/StructureDefinition/preferredTerminologyServer',
+                valueUrl: 'https://example.org/child-terminology'
+              },
+              {
+                url: 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression',
+                valueExpression: { language: 'text/fhirpath', expression: '%qitem.code.first()' }
+              }
+            ]
+          }]
         },
         {
           linkId: 'nested', type: 'group', item: [{
@@ -158,11 +186,26 @@ test.describe('itemPopulationContext', () => {
       await expect(byId(page, `defaults/${repetition}/1`)).toHaveValue('First');
       await expect(byId(page, `defaults/${repetition}/2`)).toHaveValue('Second');
       await expect(byId(page, `status/${repetition}/1`)).toHaveValue('Pending');
+      for (const childRepetition of [1, 2]) {
+        const choice = byId(page, `choice/${repetition}/${childRepetition}/1`);
+        await expect(choice).toHaveValue('Yes');
+        await choice.click();
+        const options = page.locator('#lhc-tools-searchResults li');
+        await expect(options).toHaveCount(2);
+        await expect(options).toContainText(['Yes', 'No']);
+        await choice.press('Escape');
+      }
     }
+    const choiceItem = { linkId: 'choice', answer: [{ valueCoding: coding }] };
     const expectedItems = [
       { linkId: 'given-name' },
       { linkId: 'family-name' },
-      { linkId: 'defaults', answer: [{ valueString: 'First' }, { valueString: 'Second' }] },
+      {
+        linkId: 'defaults', answer: [
+          { valueString: 'First', item: [choiceItem] },
+          { valueString: 'Second', item: [choiceItem] }
+        ]
+      },
       {
         linkId: 'nested', item: [{
           linkId: 'dates', answer: [{ valueDate: '2026-12-09' }, { valueDate: '2026-12-10' }]
