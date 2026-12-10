@@ -37,6 +37,57 @@ test.describe('itemPopulationContext', () => {
     await waitForLFormsReady(page);
   });
 
+  test('should retain prefetched ValueSet options and populated answers on repeating choice questions', async ({ page }) => {
+    const system = 'http://example.org/population-options';
+    const coding = { system, code: 'yes', display: 'Yes' };
+    await page.route('https://example.org/population-terminology/ValueSet/$expand?**', route =>
+      route.fulfill({
+        json: {
+          resourceType: 'ValueSet',
+          status: 'active',
+          expansion: {
+            identifier: 'population-options', timestamp: '2026-12-10T00:00:00Z',
+            contains: [coding, { system, code: 'no', display: 'No' }]
+          }
+        }
+      }));
+    await loadPopulationForm(page, [{
+      linkId: 'choice', text: 'Choice', type: 'choice', repeats: true,
+      code: [coding],
+      answerValueSet: 'http://example.org/population-options',
+      extension: [
+        ...populationQuestionnaire.item[0].extension,
+        {
+          url: 'http://hl7.org/fhir/StructureDefinition/preferredTerminologyServer',
+          valueUrl: 'https://example.org/population-terminology'
+        },
+        {
+          url: 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression',
+          valueExpression: { language: 'text/fhirpath', expression: '%qitem.code.first()' }
+        }
+      ]
+    }]);
+
+    await expect(page.locator('#formContainer input[id^="choice/"]')).toHaveCount(2);
+    for (const repetition of [1, 2]) {
+      await expect(byId(page, `choice/${repetition}`)).toHaveValue('Yes');
+      await byId(page, `choice/${repetition}`).click();
+      const options = page.locator('#lhc-tools-searchResults li');
+      await expect(options).toHaveCount(2);
+      await expect(options).toContainText(['Yes', 'No']);
+      await byId(page, `choice/${repetition}`).press('Escape');
+    }
+    await expect.poll(() => getResponse(page)).toMatchObject({
+      item: [{ linkId: 'choice', answer: [{ valueCoding: coding }, { valueCoding: coding }] }]
+    });
+
+    await byId(page, 'add-choice/2').click();
+    await expect(page.locator('#formContainer input[id^="choice/"]')).toHaveCount(3);
+    await byId(page, 'choice/3').click();
+    await expect(page.locator('#lhc-tools-searchResults li')).toHaveCount(2);
+    await expect(page.locator('#lhc-tools-searchResults li')).toContainText(['Yes', 'No']);
+  });
+
   test('should initialize nested defaults in every automatically populated group', async ({ page }) => {
     const group = populationQuestionnaire.item[0];
     await loadPopulationForm(page, [{

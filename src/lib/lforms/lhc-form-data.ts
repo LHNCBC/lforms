@@ -2692,13 +2692,13 @@ export default class LhcFormData {
    * @param item a repeating group item or one of its children
    */
   _fillAnswersInRepeatItem(repeatItem, item) {
+    if (!repeatItem.answers && item.answers) {
+      repeatItem.answers = item.answers;
+    }
     if (repeatItem.items && Array.isArray(repeatItem.items) && repeatItem.items.length > 0) {
       repeatItem.items.forEach((x) => {
         const matchingItem = item.items.find((y) => y.linkId === x.linkId);
         if (matchingItem) {
-          if (!x.answers && matchingItem.answers) {
-            x.answers = matchingItem.answers;
-          }
           this._fillAnswersInRepeatItem(x, matchingItem);
         }
       });
