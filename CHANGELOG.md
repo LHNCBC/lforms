@@ -2,8 +2,8 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
-## [44.3.3] 2026-12-04
-### Fixed
+## [44.4.0] 2026-12-10
+### Changed
 - Handle rendering-xhtml in contained valueset for R5.
 
 ## [44.3.2] 2026-12-01
