@@ -82,6 +82,59 @@ test.describe('itemPopulationContext', () => {
     });
   });
 
+  test('should restore all repeating child initial answers in every populated group', async ({ page }) => {
+    const group = populationQuestionnaire.item[0];
+    await loadPopulationForm(page, [{
+      ...group,
+      item: [...group.item,
+        {
+          linkId: 'defaults', type: 'string', repeats: true,
+          initial: [{ valueString: 'First' }, { valueString: 'Second' }]
+        },
+        {
+          linkId: 'nested', type: 'group', item: [{
+            linkId: 'dates', type: 'date', repeats: true,
+            initial: [{ valueDate: '2026-12-09' }, { valueDate: '2026-12-10' }]
+          }]
+        },
+        { linkId: 'status', type: 'string', initial: [{ valueString: 'Pending' }] }
+      ]
+    }]);
+
+    await expect(page.locator('#formContainer input[id^="defaults/"]')).toHaveCount(4);
+    await expect(page.locator('#formContainer nz-date-picker[id^="dates/"]')).toHaveCount(4);
+    for (const repetition of [1, 2]) {
+      await expect(byId(page, `defaults/${repetition}/1`)).toHaveValue('First');
+      await expect(byId(page, `defaults/${repetition}/2`)).toHaveValue('Second');
+      await expect(byId(page, `status/${repetition}/1`)).toHaveValue('Pending');
+    }
+    const expectedItems = [
+      { linkId: 'given-name' },
+      { linkId: 'family-name' },
+      { linkId: 'defaults', answer: [{ valueString: 'First' }, { valueString: 'Second' }] },
+      {
+        linkId: 'nested', item: [{
+          linkId: 'dates', answer: [{ valueDate: '2026-12-09' }, { valueDate: '2026-12-10' }]
+        }]
+      },
+      { linkId: 'status', answer: [{ valueString: 'Pending' }] }
+    ];
+    await expect.poll(() => getResponse(page)).toMatchObject({
+      item: [
+        { linkId: 'patient', item: expectedItems },
+        { linkId: 'patient', item: expectedItems }
+      ]
+    });
+
+    await byId(page, 'defaults/2/2').fill('Edited');
+    await byId(page, 'defaults/2/2').press('Tab');
+    await byId(page, 'status/2/1').fill('Reviewed');
+    await byId(page, 'status/2/1').press('Tab');
+    await expect(byId(page, 'defaults/2/2')).toHaveValue('Edited');
+    await expect(byId(page, 'defaults/1/2')).toHaveValue('Second');
+    await expect(page.locator('#formContainer input[id^="defaults/"]')).toHaveCount(4);
+  });
+
   test('should initialize newly populated questions and preserve edits and manual additions', async ({ page }) => {
     const { linkId, text, repeats, extension } = populationQuestionnaire.item[0];
     await loadPopulationForm(page, [{

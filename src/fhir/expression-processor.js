@@ -254,12 +254,22 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
      * @param item the new repetition or one of its descendants.
      */
     _initializePopulationDefaults: function(item) {
+      if (item._questionRepeatable && item.defaultAnswers &&
+          !this._hasPopulationContextRepetitions(item) &&
+          this._lfData.getFirstRepeatingItem(item) === item) {
+        this._lfData.setRepeatingItems(item, item.defaultAnswers.map(() => null));
+        this._lfData._getRepeatingItems(item).forEach((repetition, index) => {
+          repetition.defaultAnswer = LForms.Util.deepCopy(item.defaultAnswers[index]);
+        });
+      }
       if (item._hasAnswerList)
         this._lfData._resetItemValueWithAnswers(item);
       else
         this._lfData._lfItemValueFromDefaultAnswer(item);
-      if (item.items)
-        item.items.forEach(child => this._initializePopulationDefaults(child));
+      if (item.items) {
+        for (let i = 0; i < item.items.length; ++i)
+          this._initializePopulationDefaults(item.items[i]);
+      }
     },
 
 
