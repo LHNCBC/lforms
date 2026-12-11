@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import * as fs from 'fs';
 import { byId, addFormToPage, pressCypressKeys, waitForLFormsReady } from '../../support/lforms-helpers';
 
 test.describe('Template based extraction', () => {
@@ -97,6 +98,86 @@ test.describe('Template based extraction', () => {
     expect(bundle2[1].resourceType).toBe('Bundle');
     expect(bundle2[1].entry.length).toBe(2);
   });
+
+  test('should process multiple templateExtract defined on the same item', async ({ page }) => {
+    await addFormToPage(page, 'questionnaire-extract-multiple-templateExtract-on-the-same-item.json', 'formContainer', { fhirVersion: 'R4' });
+    await byId(page, 'med-name/1/1').fill('Aspirin');
+    await byId(page, 'med-dosage/1/1').fill('81mg once daily');
+    await byId(page, 'add-med-group/1').click();
+    await byId(page, 'med-name/2/1').fill('Metformin');
+    await byId(page, 'med-dosage/2/1').fill('500mg twice daily');
+
+    const bundle = await page.evaluate(() =>
+      (window as any).LForms.Util.getFormFHIRData('QuestionnaireResponse', 'R4', null, { extract: true })
+    );
+    expect(bundle.length).toBe(2);
+    expect(bundle[0].resourceType).toBe('QuestionnaireResponse');
+    expect(bundle[1].resourceType).toBe('Bundle');
+    expect(bundle[1].entry.length).toBe(4);
+
+    // For each medicine group, both a Medication and a MedicationStatement should be extracted.
+    const medications = bundle[1].entry.filter(entry => entry.resource.resourceType === 'Medication');
+    const statements = bundle[1].entry.filter(entry => entry.resource.resourceType === 'MedicationStatement');
+    expect(medications.length).toBe(2);
+    expect(statements.length).toBe(2);
+    expect(medications.map(entry => entry.resource.code)).toEqual([
+      { text: 'Aspirin' },
+      { text: 'Metformin' }
+    ]);
+    expect(statements.map(entry => entry.resource.dosage)).toEqual([
+      [{ text: '81mg once daily' }],
+      [{ text: '500mg twice daily' }]
+    ]);
+    for (let i = 0; i < medications.length; i++) {
+      expect(medications[i].fullUrl).toEqual(expect.any(String));
+      expect(medications[i].fullUrl).not.toBe('');
+      // MedicationStatement's medicationReference should match medication's fullUrl,
+      // which is generated through extractAllocateId.
+      expect(statements[i].resource.medicationReference).toEqual({ reference: medications[i].fullUrl });
+      expect(statements[i].resource.status).toBe('active');
+      expect(medications[i].request).toEqual({ method: 'POST', url: 'Medication' });
+      expect(statements[i].request).toEqual({ method: 'POST', url: 'MedicationStatement' });
+    }
+    // Two extractAllocateId generated fullUrl should not be the same.
+    expect(medications[0].fullUrl).not.toBe(medications[1].fullUrl);
+  });
+
+  // Regression test cases for a malformed templateExtract.
+  // A malformed templateExtract should be skipped, while valid siblings get extracted.
+  for (const malformed of [
+    { name: 'extension', subExtensions: undefined },
+    { name: 'valueReference', subExtensions: [{ url: 'template' }] }
+  ]) {
+    test(`should skip templateExtract without ${malformed.name} and extract valid sibling templates`, async ({ page }) => {
+      const questionnaire = JSON.parse(fs.readFileSync(
+        'test/data/R4/questionnaire-extract-multiple-templateExtract-on-the-same-item.json', 'utf-8'));
+      questionnaire.item[0].extension.splice(1, 0, {
+        url: 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-templateExtract',
+        ...(malformed.subExtensions && { extension: malformed.subExtensions })
+      });
+      await page.evaluate(async (questionnaire) => {
+        await (window as any).LForms.Util.addFormToPage(questionnaire, 'formContainer', { fhirVersion: 'R4' });
+      }, questionnaire);
+      await expect(page.locator('#formContainer .lhc-form-title')).toBeVisible({ timeout: 10000 });
+      await byId(page, 'med-name/1/1').fill('Aspirin');
+      await byId(page, 'med-dosage/1/1').fill('81mg once daily');
+
+      const bundle = await page.evaluate(() =>
+        (window as any).LForms.Util.getFormFHIRData('QuestionnaireResponse', 'R4', null, { extract: true })
+      );
+      expect(bundle).toHaveLength(2);
+      expect(bundle[1].resourceType).toBe('Bundle');
+      expect(bundle[1].entry).toHaveLength(2);
+      const [medication, statement] = bundle[1].entry;
+      expect(medication.resource.resourceType).toBe('Medication');
+      expect(medication.resource.code).toEqual({ text: 'Aspirin' });
+      expect(medication.fullUrl).toEqual(expect.any(String));
+      expect(medication.fullUrl).not.toBe('');
+      expect(statement.resource.resourceType).toBe('MedicationStatement');
+      expect(statement.resource.dosage).toEqual([{ text: '81mg once daily' }]);
+      expect(statement.resource.medicationReference).toEqual({ reference: medication.fullUrl });
+    });
+  }
 
   test('should work on templateExtractBundle', async ({ page }) => {
     await addFormToPage(page, 'questionnaire-extract-complex-template-bundle.json', 'formContainer', { fhirVersion: 'R4' });

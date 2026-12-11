@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
-## [45.0.0] 2026-12-03
+## [45.0.0] 2026-12-11
 ### Changed
 - Breaking: LHC-Forms will not render the Questionnaire if root-level
   modifierExtension contains unrecognized modifier URLs or
@@ -14,6 +14,13 @@ This project follows [Semantic Versioning](http://semver.org/).
 - When itemControl is declared critical, every occurrence throughout the
   Questionnaire must contain only supported control codes, or the
   Questionnaire is rejected before rendering.
+
+## [44.3.3] 2026-12-10
+### Fixed
+- All templateExtract extensions defined on the same item are now processed;
+  previously only the first one was used.
+- A malformed templateExtract (no sub-extensions or template reference) is now
+  skipped instead of causing extraction to fail.
 
 ## [44.3.2] 2026-12-01
 ### Fixed
