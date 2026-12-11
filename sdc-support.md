@@ -22,8 +22,9 @@ fields.
 * rendering-xhtml:  on item.text, item.prefix, legal text, help text and answerOption
 * hidden
 * itemControl:  Support for types:  gtable, table, drop-down, autocomplete,
-  radio-button, check-box, help.  Note that type "list" is the default type of
-  display, so that is supported, and the extension is not needed for that case.
+  radio-button, check-box, tab-container, help, legal, unit. Types "list",
+  "inline", and "text-box" are default behavior, so those are also supported
+  without requiring the extension.
 * choiceOrientation
 * columnCount
 * optionPrefix

@@ -48,6 +48,74 @@ describe('CommonUtilsService', () => {
     });
   });
 
+  describe('hasUnsupportedCriticalItemControls', () => {
+    const url = 'http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl';
+    const criticalUrl = 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension';
+    const control = (...codes: string[]) => ({
+      url,
+      valueCodeableConcept: {coding: codes.map(code => ({code}))}
+    });
+    const questionnaire = (extension: object[], suffix = '') => ({
+      modifierExtension: [{url: criticalUrl, valueCanonical: url + suffix}],
+      item: [
+        {extension: [control('list')]},
+        {item: [{extension}]}
+      ]
+    });
+
+    it('should reject unsupported codings even when another coding is supported', () => {
+      for (const codes of [['check-box', 'slider'], ['slider', 'check-box']]) {
+        expect(CommonUtils.hasUnsupportedCriticalItemControls(
+          questionnaire([control(...codes)])
+        )).toBeTrue();
+      }
+    });
+
+    it('should scan beyond item extensions, including contained resources and nested extensions', () => {
+      const q = questionnaire([control('help')]);
+      for (const extra of [
+        {extension: [control('slider')]},
+        {contained: [{item: [{extension: [control('slider')]}]}]},
+        {extension: [{url: 'http://example.org/container', extension: [control('slider')]}]},
+        {item: [{answerOption: [{extension: [control('slider')]}]}]}
+      ]) {
+        expect(CommonUtils.hasUnsupportedCriticalItemControls({...q, ...extra})).toBeTrue();
+      }
+    });
+
+    it('should reject missing and empty control codes', () => {
+      for (const extension of [
+        {url}, {url, valueCodeableConcept: {}}, control(),
+        {url, valueCodeableConcept: {coding: [{}]}}
+      ]) {
+        expect(CommonUtils.hasUnsupportedCriticalItemControls(
+          questionnaire([extension])
+        )).toBeTrue();
+      }
+    });
+
+    it('should honor version and fragment suffixes on the critical canonical', () => {
+      for (const suffix of ['', '|1.0', '#fragment', '|1.0#fragment']) {
+        expect(CommonUtils.hasUnsupportedCriticalItemControls(
+          questionnaire([control('slider')], suffix)
+        )).toBeTrue();
+      }
+    });
+
+    it('should accept supported controls, default layouts, legacy aliases, and no occurrences', () => {
+      expect(CommonUtils.hasUnsupportedCriticalItemControls(questionnaire([
+        control('gtable', 'table', 'tab-container'),
+        control('drop-down', 'autocomplete', 'radio-button', 'check-box'),
+        control('help', 'legal', 'unit'),
+        control('list', 'inline', 'text-box'),
+        control('Lookup', 'Combo-box', 'Checkbox', 'Radio', 'Table', 'Matrix')
+      ]))).toBeFalse();
+      expect(CommonUtils.hasUnsupportedCriticalItemControls({
+        ...questionnaire([]), item: []
+      })).toBeFalse();
+    });
+  });
+
   it('should be able to compare two answers', () => {
     const completeAnswerWithSystem =  {
       "code": "c1",

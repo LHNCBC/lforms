@@ -159,6 +159,13 @@ test.describe('addFormToPage Error Message Test', () => {
   });
 
   for (const fhirVersion of ['R4', 'R5']) {
+    test(`should not render a Questionnaire with an unsupported critical itemControl - ${fhirVersion}`, async ({ page }) => {
+      await page.locator('#fhirVersion').selectOption(fhirVersion);
+      await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-unsupported-itemControl-value.json');
+      await expect(page.locator('#loadMsg')).toContainText('modifierExtension', TIMEOUT_30S);
+      await expect(page.locator('.lhc-form-title')).toHaveCount(0);
+    });
+
     for (const {questionnaire, errorMessage} of [
       {questionnaire: unsupportedModifiersQuestionnaire, errorMessage: 'modifierExtension'},
       {questionnaire: unrecognizedModifiersQuestionnaire, errorMessage: 'modifierExtension'},

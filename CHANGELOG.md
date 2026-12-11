@@ -11,6 +11,9 @@ This project follows [Semantic Versioning](http://semver.org/).
   rejection of implicitRules and additionalImplicitRules.
 - Supported root-level rendering-criticalExtension declarations no longer display
   the generic modifierExtension warning.
+- When itemControl is declared critical, every occurrence throughout the
+  Questionnaire must contain only supported control codes, or the
+  Questionnaire is rejected before rendering.
 
 ## [44.3.2] 2026-12-01
 ### Fixed

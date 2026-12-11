@@ -35,6 +35,43 @@ const CommonUtils = {
   },
 
   /**
+   * Check every itemControl occurrence and coding when the Questionnaire declares
+   * that extension critical. Missing control codes are unsupported as well.
+   * @param questionnaire the complete FHIR Questionnaire.
+   * @returns {boolean} whether a critical itemControl has an unsupported value.
+   */
+  hasUnsupportedCriticalItemControls: function(questionnaire) {
+    const itemControlUrl = "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl";
+    const isCritical = questionnaire.modifierExtension?.some(e =>
+      e.url === "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension" &&
+      e.valueCanonical?.split(/[|#]/)[0] === itemControlUrl);
+    if (!isCritical) {
+      return false;
+    }
+
+    const supportedCodes = new Set([
+      'gtable', 'table', 'tab-container', 'drop-down', 'autocomplete',
+      'radio-button', 'check-box', 'help', 'legal', 'unit',
+      'list', 'inline', 'text-box',
+      'Lookup', 'Combo-box', 'Checkbox', 'Radio', 'Table', 'Matrix'
+    ]);
+    function hasUnsupportedControl(node) {
+      if (!node || typeof node !== 'object') {
+        return false;
+      }
+      if (node.url === itemControlUrl) {
+        const coding = node.valueCodeableConcept?.coding;
+        if (!Array.isArray(coding) || !coding.length ||
+            coding.some(value => !supportedCodes.has(value?.code))) {
+          return true;
+        }
+      }
+      return Object.values(node).some(hasUnsupportedControl);
+    }
+    return hasUnsupportedControl(questionnaire);
+  },
+
+  /**
    * Check if two answers can be treated as same
    * @param answer an answer item that could have part of the attributes set.
    * It should be an object, or this function will return false.
