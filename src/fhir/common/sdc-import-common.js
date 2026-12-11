@@ -1037,7 +1037,7 @@ function addCommonSDCImportFns(ns) {
           }
         }
         let score;
-        if (self.resolveAnswerScore) { // R4/R4B path (from R4R5-common).
+        if (self.resolveAnswerScore) { // R5/R4/R4B path (from R4R5-common).
           score = self.resolveAnswerScore(vs, vsItem);
         } else if (self.fhirExtUrlValueSetScore) { // STU3.
           const ordExt = LForms.Util.findObjectInArray(vsItem.extension, 'url',
