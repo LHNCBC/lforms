@@ -15,7 +15,9 @@ This project follows [Semantic Versioning](http://semver.org/).
   Questionnaire must contain only supported control codes, or the
   Questionnaire is rejected before rendering.
 
-## [44.3.3] 2026-12-10
+## [44.4.0] 2026-12-10
+### Changed
+- Handle rendering-xhtml in contained valueset for R5.
 ### Fixed
 - All templateExtract extensions defined on the same item are now processed;
   previously only the first one was used.

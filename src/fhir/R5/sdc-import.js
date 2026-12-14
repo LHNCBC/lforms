@@ -201,27 +201,6 @@ function addR5ImportFns(ns) {
     return answer;
   };
 
-  /**
-   * Converts the given ValueSet into an array of answers that can be used with
-   * a prefetch autocompleter.
-   * @return the array of answers, or null if the extraction cannot be done.
-   */
-  self.answersFromVS = function (valueSet) {
-    var vs = valueSet;
-    var rtn = [];
-    if (vs.expansion && vs.expansion.contains && vs.expansion.contains.length > 0) {
-      vs.expansion.contains.forEach(function (vsItem) {
-        var answer = {code: vsItem.code, text: vsItem.display, system: vsItem.system};
-        const score = self.resolveAnswerScore(vs, vsItem);
-        if (score !== undefined) {
-          answer.score = score;
-        }
-        rtn.push(answer);
-      });
-    }
-    return rtn.length > 0 ? rtn : null;
-  };
-
 }
 
 export default addR5ImportFns;
