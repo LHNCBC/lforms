@@ -1,0 +1,102 @@
+{
+  "resourceType": "Questionnaire",
+  "id": "medication-reconciliation-extract",
+  "title": "A Questionnaire with multiple templateExtract on the same item",
+  "status": "active",
+  "contained": [
+    {
+      "resourceType": "Medication",
+      "id": "med-template",
+      "code": {
+        "_text": {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-templateExtractValue",
+              "valueString": "item.where(linkId='med-name').answer.value"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "resourceType": "MedicationStatement",
+      "id": "med-statement-template",
+      "status": "active",
+      "medicationReference": {
+        "_reference": {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-templateExtractValue",
+              "valueString": "%medUuid"
+            }
+          ]
+        }
+      },
+      "dosage": [
+        {
+          "_text": {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-templateExtractValue",
+                "valueString": "item.where(linkId='med-dosage').answer.value"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "item": [
+    {
+      "linkId": "med-group",
+      "text": "Current Medications",
+      "type": "group",
+      "repeats": true,
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-extractAllocateId",
+          "valueString": "medUuid"
+        },
+        {
+          "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-templateExtract",
+          "extension": [
+            {
+              "url": "template",
+              "valueReference": {
+                "reference": "#med-template"
+              }
+            },
+            {
+              "url": "fullUrl",
+              "valueString": "%medUuid"
+            }
+          ]
+        },
+        {
+          "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-templateExtract",
+          "extension": [
+            {
+              "url": "template",
+              "valueReference": {
+                "reference": "#med-statement-template"
+              }
+            }
+          ]
+        }
+      ],
+      "item": [
+        {
+          "linkId": "med-name",
+          "text": "Medication Name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "linkId": "med-dosage",
+          "text": "Dosage Instructions (e.g., 10mg once daily)",
+          "type": "string"
+        }
+      ]
+    }
+  ]
+}
