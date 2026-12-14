@@ -20,7 +20,7 @@
       "id": "example-patient-2",
       "name": [
         {
-          "given": ["John"],
+          "given": ["John", "Another"],
           "family": "Smith"
         }
       ]

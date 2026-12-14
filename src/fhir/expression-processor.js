@@ -801,6 +801,10 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
       var added = 0;
       if (lfItem.linkId === qrItem.linkId) {
         if (lfItem.items) {
+          // QR export omits empty subtrees and records this flag on the LForms items.
+          if (lfItem._itemOrSubtreeHasValue === false)
+            return 0;
+
           // lfItem.items might contain items that don't have values, but
           // qrItem.item will not, so we need to skip the blank items.
           //
