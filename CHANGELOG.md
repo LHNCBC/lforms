@@ -2,6 +2,10 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
+## [44.4.0] 2026-12-10
+### Changed
+- Handle rendering-xhtml in contained valueset for R5.
+
 ## [44.3.3] 2026-12-10
 ### Fixed
 - All templateExtract extensions defined on the same item are now processed;
