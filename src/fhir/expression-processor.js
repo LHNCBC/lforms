@@ -76,7 +76,7 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
      *   expressions (which should only be run once, after asynchronous loads
      *   from questionnaire-launchContext have been completed).
      *  @return a Promise that resolves when the expressions have been run, and
-     *   there are no pending runs left to do.
+     *   there are no pending runs left to do, or rejects if processing fails.
      */
     runCalculations: function(includeInitialExpr) {
       // Defer running calculations while we are waiting for earlier runs to
@@ -86,11 +86,13 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
       else {
         this._pendingRun = false; // clear this because we are running them now
         this._runStart = new Date();
-        this._regenerateFhirVariableQ();
-        this._regenerateQuestionnaireResp();
         const self = this;
         this._currentRunPromise =
-          this._asyncRunCalculations(includeInitialExpr, false).then(()=>{
+          Promise.resolve().then(() => {
+            self._regenerateFhirVariableQ();
+            self._regenerateQuestionnaireResp();
+            return self._asyncRunCalculations(includeInitialExpr, false);
+          }).then(()=>{
             // At this point, every promise for the pending queries has been
             // resolved, and we are done.
             console.log("Ran expressions in "+(new Date()-self._runStart)+" ms");
