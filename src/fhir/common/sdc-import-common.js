@@ -1034,6 +1034,52 @@ function addCommonSDCImportFns(ns) {
   };
 
 
+  /**
+   *  Converts the given ValueSet into an array of answers that can be used with a prefetch autocompleter.
+   * @return the array of answers, or null if the extraction cannot be done.
+   */
+  self.answersFromVS = function (valueSet) {
+    var vs = valueSet;
+    var rtn = [];
+    if (vs.expansion && vs.expansion.contains && vs.expansion.contains.length > 0) {
+      vs.expansion.contains.forEach(function (vsItem) {
+        var answer = {code: vsItem.code, text: vsItem.display, system: vsItem.system};
+        // rendering-xhtml extension under "_display" in contained valueset expansion.
+        if (self._widgetOptions?.allowHTML && vsItem._display) {
+          const xhtmlFormat = LForms.Util.findObjectInArray(vsItem._display.extension, 'url', "http://hl7.org/fhir/StructureDefinition/rendering-xhtml");
+          if (xhtmlFormat) {
+            answer.textHTML = xhtmlFormat.valueString;
+            let invalidTagsAttributes = LForms.Util._internalUtil.checkForInvalidHtmlTags(answer.textHTML, self._widgetOptions.allowExternalURL);
+            if (invalidTagsAttributes && invalidTagsAttributes.length > 0) {
+              answer._hasInvalidHTMLTagInText = true;
+              LForms.Util._internalUtil.printInvalidHtmlToConsole(invalidTagsAttributes);
+            }
+          }
+        }
+        let score;
+        if (self.resolveAnswerScore) { // R5/R4/R4B path (from R4R5-common).
+          score = self.resolveAnswerScore(vs, vsItem);
+        } else if (self.fhirExtUrlValueSetScore) { // STU3.
+          const ordExt = LForms.Util.findObjectInArray(vsItem.extension, 'url',
+            self.fhirExtUrlValueSetScore);
+          score = ordExt?.valueDecimal;
+        } else { // Legacy fallback behavior if resolveAnswerScore is unavailable.
+          const ordExt = LForms.Util.findObjectInArray(vsItem.extension, 'url',
+              self.fhirExtUrlValueSetScoreOrdinalValue) ||
+            LForms.Util.findObjectInArray(vsItem.extension, 'url',
+              self.fhirExtUrlValueSetScoreItemWeight);
+          score = ordExt?.valueDecimal;
+        }
+        if(score !== undefined) {
+          answer.score = score;
+        }
+        rtn.push(answer);
+      });
+    }
+    return rtn.length > 0 ? rtn : null;
+  };
+
+
   // ---------------- QuestionnaireResponse Import ---------------
 
   var qrImport = self._mergeQR = {};

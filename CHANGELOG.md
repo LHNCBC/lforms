@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
-## [44.4.0] 2026-12-14
+## [44.5.0] 2026-12-14
 ### Added
 - Support for itemPopulationContext: contexts on the Questionnaire or its items,
   available by expression name to initialExpression on that item and its descendants.
@@ -11,7 +11,9 @@ This project follows [Semantic Versioning](http://semver.org/).
   independently populated answers. An initialExpression or calculatedExpression
   returning multiple answers for one such repetition is reported as an error.
 
-## [44.3.3] 2026-12-10
+## [44.4.0] 2026-12-10
+### Changed
+- Handle rendering-xhtml in contained valueset for R5.
 ### Fixed
 - All templateExtract extensions defined on the same item are now processed;
   previously only the first one was used.
