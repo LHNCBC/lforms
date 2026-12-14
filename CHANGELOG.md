@@ -2,6 +2,15 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
+## [44.4.0] 2026-12-10
+### Changed
+- Handle rendering-xhtml in contained valueset for R5.
+### Fixed
+- All templateExtract extensions defined on the same item are now processed;
+  previously only the first one was used.
+- A malformed templateExtract (no sub-extensions or template reference) is now
+  skipped instead of causing extraction to fail.
+
 ## [44.3.2] 2026-12-01
 ### Fixed
 - Escape HL7 v2 delimiter characters in generated OBR and OBX segments.
