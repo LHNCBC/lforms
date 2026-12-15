@@ -193,7 +193,8 @@ export class LhcFormComponent implements OnInit, OnChanges, OnDestroy, AfterView
               }
               // Only root-level modifierExtension is checked here, not item-level modifiers.
               if (CommonUtils.hasUnsupportedModifierExtensions(q.modifierExtension) ||
-                  CommonUtils.hasUnsupportedCriticalItemControls(q)) {
+                  CommonUtils.hasUnsupportedCriticalItemControls(q) ||
+                  CommonUtils.hasUnsupportedCriticalMinMaxValues(q)) {
                 throw new Error(language.modifierExtensionNotSupported);
               }
             }

@@ -116,6 +116,40 @@ describe('CommonUtilsService', () => {
     });
   });
 
+  describe('hasUnsupportedCriticalMinMaxValues', () => {
+    const minUrl = 'http://hl7.org/fhir/StructureDefinition/minValue';
+    const maxUrl = 'http://hl7.org/fhir/StructureDefinition/maxValue';
+    const criticalUrl = 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension';
+    const questionnaire = (critical: string[], extension: object[]) => ({
+      modifierExtension: critical.map(valueCanonical => ({url: criticalUrl, valueCanonical})),
+      item: [{extension: [{url: minUrl, valueInteger: 1}]}, {item: [{extension}]}]
+    });
+
+    it('should reject non-integer/decimal types anywhere when declared critical', () => {
+      for (const ext of [
+        {url: minUrl, valueDate: '2020-01-01'}, {url: maxUrl, valueDateTime: '2020-01-01T00:00:00Z'},
+        {url: maxUrl, valueTime: '10:00:00'}, {url: minUrl, valueQuantity: {value: 1}}, {url: minUrl}
+      ]) {
+        expect(CommonUtils.hasUnsupportedCriticalMinMaxValues(
+          questionnaire([minUrl + '|1.0', maxUrl + '#f'], [ext]))).toBeTrue();
+      }
+      expect(CommonUtils.hasUnsupportedCriticalMinMaxValues({
+        ...questionnaire([maxUrl], []),
+        contained: [{item: [{extension: [{url: maxUrl, valueDate: '2020-01-01'}]}]}]
+      })).toBeTrue();
+    });
+
+    it('should accept integer/decimal values and ignore extensions not declared critical', () => {
+      expect(CommonUtils.hasUnsupportedCriticalMinMaxValues(questionnaire([minUrl, maxUrl], [
+        {url: minUrl, valueDecimal: 0.5}, {url: maxUrl, valueInteger: 10}
+      ]))).toBeFalse();
+      expect(CommonUtils.hasUnsupportedCriticalMinMaxValues(
+        questionnaire([minUrl], [{url: maxUrl, valueDate: '2020-01-01'}]))).toBeFalse();
+      expect(CommonUtils.hasUnsupportedCriticalMinMaxValues(
+        questionnaire([], [{url: minUrl, valueDate: '2020-01-01'}]))).toBeFalse();
+    });
+  });
+
   it('should be able to compare two answers', () => {
     const completeAnswerWithSystem =  {
       "code": "c1",

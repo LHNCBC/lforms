@@ -72,6 +72,44 @@ const CommonUtils = {
   },
 
   /**
+   * Check every minValue/maxValue occurrence when the Questionnaire declares
+   * either extension critical. Only valueInteger and valueDecimal are supported;
+   * other value[x] types (e.g. valueDate) or a missing value are unsupported.
+   * Each extension is checked only if it is itself declared critical.
+   * @param questionnaire the complete FHIR Questionnaire.
+   * @returns {boolean} whether a critical minValue/maxValue has an unsupported type.
+   */
+  hasUnsupportedCriticalMinMaxValues: function(questionnaire) {
+    const criticalUrls = new Set();
+    for (const url of ["http://hl7.org/fhir/StructureDefinition/minValue",
+                       "http://hl7.org/fhir/StructureDefinition/maxValue"]) {
+      if (questionnaire.modifierExtension?.some(e =>
+          e.url === "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension" &&
+          e.valueCanonical?.split(/[|#]/)[0] === url)) {
+        criticalUrls.add(url);
+      }
+    }
+    if (!criticalUrls.size) {
+      return false;
+    }
+
+    const supportedKeys = ['valueInteger', 'valueDecimal'];
+    function hasUnsupportedValue(node) {
+      if (!node || typeof node !== 'object') {
+        return false;
+      }
+      if (criticalUrls.has(node.url)) {
+        const valueKeys = Object.keys(node).filter(key => /^value[A-Z]/.test(key));
+        if (valueKeys.length !== 1 || !supportedKeys.includes(valueKeys[0])) {
+          return true;
+        }
+      }
+      return Object.values(node).some(hasUnsupportedValue);
+    }
+    return hasUnsupportedValue(questionnaire);
+  },
+
+  /**
    * Check if two answers can be treated as same
    * @param answer an answer item that could have part of the attributes set.
    * It should be an object, or this function will return false.
