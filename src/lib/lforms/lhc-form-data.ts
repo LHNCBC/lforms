@@ -2674,12 +2674,14 @@ export default class LhcFormData {
 
     this._resetInternalData();
 
+    this._initializeRepeatingItemChildren(newItem);
+
     const readerMsg = language.added + this.itemDescription(item);
     this._actionLogs.push(readerMsg);
 
     // run FHIRPath expression when a new item is added
-    if (LForms.FHIR && this._hasResponsiveExpr) {
-      this._expressionProcessor.runCalculations(false).then(()=>{});
+    if (LForms.FHIR && (this._hasResponsiveExpr || this._hasInitialExpr)) {
+      this._expressionProcessor.runCalculations(false, newItem).then(()=>{});
     }
 
     return newItem;
@@ -2741,6 +2743,7 @@ export default class LhcFormData {
   appendRepeatingItems(item) {
 
     const maxRecId = this.getRepeatingItemMaxId(item);
+    this._fillAnswersInRepeatItem(this._repeatableItems[item.linkId], item);
     const newItem = CommonUtils.deepCopy(this._repeatableItems[item.linkId]);
     newItem._id = maxRecId + 1;
 
@@ -2755,10 +2758,50 @@ export default class LhcFormData {
 
     this._resetInternalData();
 
+    this._initializeRepeatingItemChildren(newItem);
+
     const readerMsg = language.added + this.itemDescription(item);
     this._actionLogs.push(readerMsg);
 
+    if (LForms.FHIR && (this._hasResponsiveExpr || this._hasInitialExpr)) {
+      this._expressionProcessor.runCalculations(false, newItem).then(()=>{});
+    }
+
     return newItem;
+  }
+
+  /**
+   * Initialize only the children of a user-added repetition, even on saved forms.
+   */
+  _initializeRepeatingItemChildren(item) {
+    if (item.items) {
+      for (let i = 0; i < item.items.length; ++i)
+        this._initializeItemDefaults(item.items[i]);
+      this._checkFormControls();
+    }
+  }
+
+  /**
+   * Apply static initial answers to a new item and its descendants.
+   */
+  _initializeItemDefaults(item) {
+    if (item._questionRepeatable && item.defaultAnswers &&
+        !item._fhirExt?.[this._fhir?.SDC.fhirExtItemPopulationContext] &&
+        this.getFirstRepeatingItem(item) === item) {
+      this._fillAnswersInRepeatItem(this._repeatableItems[item.linkId], item);
+      this.setRepeatingItems(item, item.defaultAnswers.map(() => null), undefined, undefined);
+      this._getRepeatingItems(item).forEach((repetition, index) => {
+        repetition.defaultAnswer = CommonUtils.deepCopy(item.defaultAnswers[index]);
+      });
+    }
+    if (item._hasAnswerList)
+      this._resetItemValueWithAnswers(item, true);
+    else
+      this._lfItemValueFromDefaultAnswer(item);
+    if (item.items) {
+      for (let i = 0; i < item.items.length; ++i)
+        this._initializeItemDefaults(item.items[i]);
+    }
   }
 
 
@@ -3660,9 +3703,10 @@ export default class LhcFormData {
    * to an object where _notOnList is set to true.
    * In the cases that answers is not loaded yet, keep the item.value as is.
    * @param item the item for which it has an item.value or item.defaultAnswers
+   * @param useDefaultAnswer whether to use defaults, including for new items on saved forms
    * @private
    */
-  _resetItemValueWithAnswers(item) {
+  _resetItemValueWithAnswers(item, useDefaultAnswer = !this.hasSavedData) {
 
     // default answer and item.value could be a string value, if it is a not-on-list value for the item
     // whose answerConstraint is 'optionsOrString',
@@ -3672,7 +3716,7 @@ export default class LhcFormData {
       // item.value has the priority over item.defaultAnswer
       // if this is a saved form with user data, default answers are not to be used.
       // (item.value could be a coding that is no on the answer list, in R5)
-      const answerValue = this.hasSavedData ? item.value : item.value || item.defaultAnswer;
+      const answerValue = useDefaultAnswer ? item.value || item.defaultAnswer : item.value;
       if (answerValue) {
         modifiedValue = [];
         // could be an array of multiple default values or a single value

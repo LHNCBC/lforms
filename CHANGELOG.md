@@ -10,6 +10,11 @@ This project follows [Semantic Versioning](http://semver.org/).
   automatically create one repetition per resource, each with its own context and
   independently populated answers. An initialExpression or calculatedExpression
   returning multiple answers for one such repetition is reported as an error.
+### Fixed
+- When users add a repetition, its child items receive their static initial
+  answers and `initialExpression` values, including nested children and repeating
+  children with multiple initial answers. Existing repetitions are not
+  reinitialized, and `itemPopulationContext` is not rerun for manual additions.
 
 ## [44.4.0] 2026-12-10
 ### Changed

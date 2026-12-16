@@ -59,6 +59,8 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
 
     // The promise returned by runCalculations, when a run is active.
     this._currentRunPromise = undefined;
+    this._pendingInitialExpressionRoots = new Set();
+    this._initialExpressionRoots = new Set();
 
     this._lfData = lfData;
     if (!lfData._fhir)
@@ -73,18 +75,23 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
      *   Runs the FHIR expressions in the form.  This the main function in this
      *   module.
      *  @param includeInitialExpr whether to include the "initialExpression"
-     *   expressions (which should only be run once, after asynchronous loads
-     *   from questionnaire-launchContext have been completed).
+     *   expressions throughout the form after asynchronous launch-context loads.
+     *  @param newRepetition an optional user-added repetition whose children
+     *   need their initial expressions evaluated, without resetting existing items.
      *  @return a Promise that resolves when the expressions have been run, and
      *   there are no pending runs left to do, or rejects if processing fails.
      */
-    runCalculations: function(includeInitialExpr) {
+    runCalculations: function(includeInitialExpr, newRepetition) {
+      if (newRepetition)
+        this._pendingInitialExpressionRoots.add(newRepetition);
       // Defer running calculations while we are waiting for earlier runs to
       // finish.
       if (this._currentRunPromise) // then we will just return that promise
         this._pendingRun = true; // so we know to run them when we can
       else {
         this._pendingRun = false; // clear this because we are running them now
+        this._initialExpressionRoots = this._pendingInitialExpressionRoots;
+        this._pendingInitialExpressionRoots = new Set();
         this._runStart = new Date();
         const self = this;
         this._currentRunPromise =
@@ -99,6 +106,7 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
             if (!self._firstExpressionRunComplete) // if this is the first run
               self._firstExpressionRunComplete = true;
             self._currentRunPromise = undefined;
+            self._initialExpressionRoots.clear();
             if (self._pendingRun) {
               return self.runCalculations(false); // will set self._currentRunPromise again
             }
@@ -109,6 +117,8 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
             self._currentRunPromise = undefined;
             self._pendingRun = false;
             self._pendingQueries = []; // reset
+            self._initialExpressionRoots.clear();
+            self._pendingInitialExpressionRoots.clear();
             throw failureReason;
           });
       }
@@ -256,25 +266,19 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
      * @param item the new repetition or one of its descendants.
      */
     _initializePopulationDefaults: function(item) {
-      if (item._questionRepeatable && item.defaultAnswers &&
-          !this._hasPopulationContextRepetitions(item) &&
-          this._lfData.getFirstRepeatingItem(item) === item) {
-        this._lfData._fillAnswersInRepeatItem(this._lfData._repeatableItems[item.linkId], item);
-        this._lfData.setRepeatingItems(item, item.defaultAnswers.map(() => null));
-        this._lfData._getRepeatingItems(item).forEach((repetition, index) => {
-          repetition.defaultAnswer = LForms.Util.deepCopy(item.defaultAnswers[index]);
-        });
-      }
-      if (item._hasAnswerList)
-        this._lfData._resetItemValueWithAnswers(item);
-      else
-        this._lfData._lfItemValueFromDefaultAnswer(item);
-      if (item.items) {
-        for (let i = 0; i < item.items.length; ++i)
-          this._initializePopulationDefaults(item.items[i]);
-      }
+      this._lfData._initializeItemDefaults(item);
     },
 
+    /**
+     * Whether an item is a child of a repetition being initialized in this run.
+     */
+    _isNewRepetitionChild: function(item) {
+      for (let parent = item._parentItem; parent; parent = parent._parentItem) {
+        if (this._initialExpressionRoots.has(parent))
+          return true;
+      }
+      return false;
+    },
 
     /**
      * Whether an item's repetitions have individual population contexts and answers.
@@ -303,8 +307,8 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
      *  Evaluates the expressions for a given item.
      * @param item an LFormsData or item from LFormsData.
      * @param includeInitialExpr whether or not to run expressions from
-     *  initialExpression extensions (which should only be run when the form is
-     *  loaded).
+     *  initialExpression extensions throughout the form. New repetition
+     *  children can also be initialized without enabling this flag.
      * @param changesByVarsOnly whether to run all field expressions, or just the ones
      *  that are likely to have been affected by changes from variable expressions.
      * @return a map with two fields, "variables" and "fields", which will be
@@ -368,18 +372,19 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
      * @param item an LFormsData or item from LFormsData.
      * @param ext  an FHIR extension structure.
      * @param includeInitialExpr whether or not to run expressions from
-     *  initialExpression extensions (which should only be run when the form is
-     *  loaded).
+     *  initialExpression extensions throughout the form. New repetition
+     *  children can also be initialized without enabling this flag.
      * @returns true if the evaluation changed the field value, false otherwise.
      */
     _evaluateExpression: function(item, ext, includeInitialExpr) {
       let sdc = this._fhir.SDC;
       let self = this;
       let fieldChanged = false;
-      // Population contexts, like initial expressions, only run during initial population.
+      // Manual additions initialize child expressions without rerunning population contexts.
       let isInitialExp = ext.url === sdc.fhirExtInitialExp;
       let isPopulationContext = ext.url === sdc.fhirExtItemPopulationContext;
-      if (includeInitialExpr || !(isInitialExp || isPopulationContext)) {
+      if (includeInitialExpr || (isInitialExp && this._isNewRepetitionChild(item)) ||
+          !(isInitialExp || isPopulationContext)) {
         // The first repetition binds the contexts for all repetitions.
         if (isPopulationContext && item._questionRepeatable &&
             this._lfData.getFirstRepeatingItem(item) !== item) {
@@ -1018,7 +1023,15 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
           changed = false;
         }
         else if (changed) {
+          const previousRepetitions = item._questionRepeatable && this._isNewRepetitionChild(item) ?
+            new Set(this._lfData._getRepeatingItems(item)) : null;
           var newLastItem = this._lfData.setRepeatingItems(item, newVal, messages, msgSource, singleItem);
+          if (newLastItem && previousRepetitions) {
+            this._lfData._getRepeatingItems(newLastItem).forEach(repetition => {
+              if (!previousRepetitions.has(repetition))
+                this._lfData._initializeRepeatingItemChildren(repetition);
+            });
+          }
         }
         else { // the messages might have changed
           this._lfData.setRepeatingItemMessages(item, messages, msgSource, singleItem);
