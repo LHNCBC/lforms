@@ -6,6 +6,7 @@ import copy from "fast-copy";
 import deepEqual from "deep-equal";
 import language from '../../../language-config.json';
 import sdcSupportedExtensions from '../../sdc-supported-extensions.json';
+import itemControls from '../item-controls.json';
 
 const CommonUtils = {
 
@@ -49,12 +50,7 @@ const CommonUtils = {
       return false;
     }
 
-    const supportedCodes = new Set([
-      'gtable', 'table', 'tab-container', 'drop-down', 'autocomplete',
-      'radio-button', 'check-box', 'help', 'legal', 'unit',
-      'list', 'inline', 'text-box',
-      'Lookup', 'Combo-box', 'Checkbox', 'Radio', 'Table', 'Matrix'
-    ]);
+    const supportedCodes = new Set(itemControls.itemControl);
     function hasUnsupportedControl(node) {
       if (!node || typeof node !== 'object') {
         return false;

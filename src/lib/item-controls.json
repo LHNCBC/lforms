@@ -8,6 +8,17 @@
     "drop-down",
     "check-box",
     "lookup",
-    "radio-button"
+    "radio-button",
+    "tab-container",
+    "help",
+    "legal",
+    "unit",
+    "text-box",
+    "Lookup",
+    "Combo-box",
+    "Checkbox",
+    "Radio",
+    "Table",
+    "Matrix"
   ]
 }
