@@ -2,6 +2,19 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
+## [45.0.0] 2026-12-11
+### Changed
+- Breaking: LHC-Forms will not render the Questionnaire if root-level
+  modifierExtension contains unrecognized modifier URLs or
+  rendering-criticalExtension references to unsupported extensions.
+- These rendering checks also apply to preconverted FHIR forms, including
+  rejection of implicitRules and additionalImplicitRules.
+- Supported root-level rendering-criticalExtension declarations no longer display
+  the generic modifierExtension warning.
+- When itemControl is declared critical, every occurrence throughout the
+  Questionnaire must contain only supported control codes, or the
+  Questionnaire is rejected before rendering.
+
 ## [44.4.0] 2026-12-10
 ### Changed
 - Handle rendering-xhtml in contained valueset for R5.

@@ -1,0 +1,36 @@
+{
+  "resourceType": "Questionnaire",
+  "title": "A Questionnaire that has supported modifierExtension",
+  "status": "draft",
+  "modifierExtension": [
+    {
+      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension",
+      "valueCanonical": "http://hl7.org/fhir/StructureDefinition/rendering-style"
+    },
+    {
+      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension",
+      "valueCanonical": "http://hl7.org/fhir/StructureDefinition/rendering-markdown"
+    }
+  ],
+  "item": [
+    {
+      "type": "string",
+      "linkId": "level1",
+      "text": "1st level",
+      "item": [
+        {
+          "type": "string",
+          "linkId": "level2",
+          "text": "2nd level",
+          "item": [
+            {
+              "type": "string",
+              "linkId": "level3",
+              "text": "3rd level"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
