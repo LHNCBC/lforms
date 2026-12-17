@@ -1,0 +1,50 @@
+{
+  "resourceType": "Questionnaire",
+  "status": "draft",
+  "title": "Display items with help and inline controls",
+  "item": [
+    {
+      "linkId": "group",
+      "text": "Group with display items",
+      "type": "group",
+      "item": [
+        {
+          "linkId": "help",
+          "text": "Help text for the group.",
+          "type": "display",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+              "valueCodeableConcept": {
+                "coding": [
+                  {
+                    "system": "http://hl7.org/fhir/questionnaire-item-control",
+                    "code": "help"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "linkId": "inline",
+          "text": "Inline text displayed within the group.",
+          "type": "display",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+              "valueCodeableConcept": {
+                "coding": [
+                  {
+                    "system": "http://hl7.org/fhir/questionnaire-item-control",
+                    "code": "inline"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
