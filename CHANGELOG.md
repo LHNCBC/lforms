@@ -14,7 +14,8 @@ This project follows [Semantic Versioning](http://semver.org/).
 - When users add a repetition, its child items receive their static initial
   answers and `initialExpression` values, including nested children and repeating
   children with multiple initial answers. Existing repetitions are not
-  reinitialized, and `itemPopulationContext` is not rerun for manual additions.
+  reinitialized. Child `itemPopulationContext` expressions are also initialized,
+  without rerunning population contexts on existing items or the added parent.
 
 ## [44.4.0] 2026-12-10
 ### Changed

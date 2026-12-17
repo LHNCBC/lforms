@@ -77,7 +77,8 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
      *  @param includeInitialExpr whether to include the "initialExpression"
      *   expressions throughout the form after asynchronous launch-context loads.
      *  @param newRepetition an optional user-added repetition whose children
-     *   need their initial expressions evaluated, without resetting existing items.
+     *   need their initial expressions and population contexts evaluated,
+     *   without resetting existing items.
      *  @return a Promise that resolves when the expressions have been run, and
      *   there are no pending runs left to do, or rejects if processing fails.
      */
@@ -380,10 +381,10 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
       let sdc = this._fhir.SDC;
       let self = this;
       let fieldChanged = false;
-      // Manual additions initialize child expressions without rerunning population contexts.
+      // Manual additions initialize only the new repetition's descendants.
       let isInitialExp = ext.url === sdc.fhirExtInitialExp;
       let isPopulationContext = ext.url === sdc.fhirExtItemPopulationContext;
-      if (includeInitialExpr || (isInitialExp && this._isNewRepetitionChild(item)) ||
+      if (includeInitialExpr || ((isInitialExp || isPopulationContext) && this._isNewRepetitionChild(item)) ||
           !(isInitialExp || isPopulationContext)) {
         // The first repetition binds the contexts for all repetitions.
         if (isPopulationContext && item._questionRepeatable &&

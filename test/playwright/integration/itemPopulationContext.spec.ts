@@ -37,6 +37,34 @@ test.describe('itemPopulationContext', () => {
     await waitForLFormsReady(page);
   });
 
+  for (const {parentId, childId, isQuestion} of [
+    {parentId: 'visit', childId: 'given-name', isQuestion: false},
+    {parentId: 'visit3', childId: 'given-name3', isQuestion: true}
+  ]) {
+    test(`should initialize child population contexts in manually added ${isQuestion ? 'question' : 'group'} repetitions`, async ({ page }) => {
+      await addFormToPage(page, 'questionnaire-itemPopulationContext-manual-repeat.json',
+        'formContainer', { fhirVersion: 'R4' });
+
+      await expect(byId(page, `${childId}/1/1/1`)).toHaveValue('Jane');
+      if (isQuestion)
+        await byId(page, `${parentId}/1`).fill('First visit');
+      await byId(page, `${childId}/1/1/1`).fill('Edited');
+      await byId(page, `${childId}/1/1/1`).press('Tab');
+      await byId(page, 'given-name2/1/1').fill('Unrelated edit');
+      await byId(page, 'given-name2/1/1').press('Tab');
+
+      await byId(page, `add-${parentId}/1`).click();
+      await expect(byId(page, `${childId}/2/1/1`)).toHaveValue('Jane');
+      await expect(byId(page, `${childId}/1/1/1`)).toHaveValue('Edited');
+      await expect(byId(page, 'given-name2/1/1')).toHaveValue('Unrelated edit');
+
+      await byId(page, `${childId}/2/1/1`).fill('New edit');
+      await byId(page, `${childId}/2/1/1`).press('Tab');
+      await expect(byId(page, `${childId}/2/1/1`)).toHaveValue('New edit');
+      await expect(page.locator(`#formContainer input[id^="${childId}/"]`)).toHaveCount(2);
+    });
+  }
+
   test('should retain prefetched ValueSet options and populated answers on repeating choice questions', async ({ page }) => {
     const system = 'http://example.org/population-options';
     const coding = { system, code: 'yes', display: 'Yes' };
