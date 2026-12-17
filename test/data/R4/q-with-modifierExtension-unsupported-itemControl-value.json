@@ -1,0 +1,51 @@
+{
+  "resourceType": "Questionnaire",
+  "title": "A Questionnaire with an unsupported critical itemControl",
+  "status": "draft",
+  "modifierExtension": [
+    {
+      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension",
+      "valueCanonical": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl"
+    }
+  ],
+  "item": [
+    {
+      "linkId": "group",
+      "type": "group",
+      "text": "Group",
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+          "valueCodeableConcept": {
+            "coding": [
+              {
+                "system": "http://hl7.org/fhir/questionnaire-item-control",
+                "code": "list"
+              }
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "linkId": "question",
+          "type": "integer",
+          "text": "Question with an unsupported slider control",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+              "valueCodeableConcept": {
+                "coding": [
+                  {
+                    "system": "http://hl7.org/fhir/questionnaire-item-control",
+                    "code": "slider"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
