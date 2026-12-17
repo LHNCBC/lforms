@@ -2,6 +2,10 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
+## [45.0.1] 2026-12-17
+### Fixed
+- A display item is only a help item if itemControl code is 'help'.
+
 ## [45.0.0] 2026-12-11
 ### Changed
 - Breaking: LHC-Forms will not render the Questionnaire if root-level
