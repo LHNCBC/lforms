@@ -4,7 +4,8 @@ This project follows [Semantic Versioning](http://semver.org/).
 
 ## [45.0.1] 2026-12-17
 ### Fixed
-- A display item is only a help item if itemControl code is 'help'.
+- A display item with itemControl codes such as inline was incorrectly 
+  rendered as help text.
 
 ## [45.0.0] 2026-12-11
 ### Changed
