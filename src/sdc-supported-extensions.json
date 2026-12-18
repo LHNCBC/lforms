@@ -34,6 +34,7 @@
   "http://hl7.org/fhir/StructureDefinition/variable",
   "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
   "http://hl7.org/fhir/StructureDefinition/questionnaire-initialExpression",
+  "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemPopulationContext",
   "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-calculatedExpression",
   "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression",
   "http://hl7.org/fhir/StructureDefinition/itemWeight",
