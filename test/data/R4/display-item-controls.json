@@ -18,6 +18,10 @@
               "valueCodeableConcept": {
                 "coding": [
                   {
+                    "system": "http://example.org/item-controls",
+                    "code": "custom-help"
+                  },
+                  {
                     "system": "http://hl7.org/fhir/questionnaire-item-control",
                     "code": "help"
                   }
@@ -35,6 +39,10 @@
               "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
               "valueCodeableConcept": {
                 "coding": [
+                  {
+                    "system": "http://example.org/item-controls",
+                    "code": "help"
+                  },
                   {
                     "system": "http://hl7.org/fhir/questionnaire-item-control",
                     "code": "inline"

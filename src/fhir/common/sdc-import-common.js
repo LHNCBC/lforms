@@ -1866,7 +1866,8 @@ function addCommonSDCImportFns(ns) {
     let ci = LForms.Util.findObjectInArray(qItem.extension, 'url', self.fhirExtUrlItemControl);
     let xhtmlFormat, markdownFormat;
     if ( qItem.type === "display" && ci) {
-      const itemControlCode = ci.valueCodeableConcept?.coding?.[0]?.code;
+      const itemControlCode = ci.valueCodeableConcept?.coding?.find(coding =>
+        coding.system === 'http://hl7.org/fhir/questionnaire-item-control')?.code;
       if (itemControlCode === 'unit') {
         targetItem.itemControlUnit = qItem.text;
         targetItem.itemControlUnitLinkId = qItem.linkId;
