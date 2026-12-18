@@ -65,6 +65,21 @@ test.describe('itemPopulationContext', () => {
     });
   }
 
+  test('should populate two sub groups with contexts with initialExpressions set in a manually added group', async ({ page }) => {
+    await addFormToPage(page, 'questionnaire-itemPopulationContext-child-context-multiple-values.json',
+      'formContainer', { fhirVersion: 'R4' });
+
+    await expect(byId(page, 'given-name/1/1/1')).toHaveValue('Jane');
+    await expect(byId(page, 'given-name/1/2/1')).toHaveValue('John');
+    await byId(page, 'add-visit/1').click();
+
+    await expect(page.locator('#formContainer input[id^="given-name/2/"]')).toHaveCount(2);
+    await expect(byId(page, 'given-name/2/1/1')).toHaveValue('Jane');
+    await expect(byId(page, 'given-name/2/2/1')).toHaveValue('John');
+    await expect(byId(page, 'given-name/1/1/1')).toHaveValue('Jane');
+    await expect(byId(page, 'given-name/1/2/1')).toHaveValue('John');
+  });
+
   test('should retain prefetched ValueSet options and populated answers on repeating choice questions', async ({ page }) => {
     const system = 'http://example.org/population-options';
     const coding = { system, code: 'yes', display: 'Yes' };
