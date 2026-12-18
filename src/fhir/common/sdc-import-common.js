@@ -1873,25 +1873,26 @@ function addCommonSDCImportFns(ns) {
 
 
   /**
-   * Parse questionnaire item for coding instructions
+   * Parse questionnaire item for coding instructions and legal text.
    * @param targetItem the LForms node being populated with data
    * @param qItem {object} - Questionnaire item object
-   * @return {boolean} true if the item is a help text item, false otherwise.
+   * @return {boolean} true if the item has itemControl help/legal/unit, false otherwise.
    * @private
    */
   self._processCodingInstructionsAndLegal = function(targetItem, qItem) {
-    // if the qItem is a "display" typed item with a item-control extension, then it meant to be a help message,
-    // which in LForms is an attribute of the parent item, not a separate item.
-    // use one coding instruction if there are multiple ones in Questionnaire.
+    // if the qItem is a "display" typed item with a item-control extension of help/legal/unit,
+    // then in LForms it is an attribute of the parent item, not a separate item.
     let helpOrLegal, legal, errors, messages;
     let ci = LForms.Util.findObjectInArray(qItem.extension, 'url', self.fhirExtUrlItemControl);
     let xhtmlFormat, markdownFormat;
     if ( qItem.type === "display" && ci) {
-      const itemControlCode = ci.valueCodeableConcept?.coding?.[0]?.code;
+      const itemControlCode = ci.valueCodeableConcept?.coding?.find(coding =>
+        coding.system === 'http://hl7.org/fhir/questionnaire-item-control')?.code;
       if (itemControlCode === 'unit') {
         targetItem.itemControlUnit = qItem.text;
         targetItem.itemControlUnitLinkId = qItem.linkId;
-      } else {
+        return true;
+      } else if (itemControlCode === 'help' || itemControlCode === 'legal') {
         // true if it's a legal extension, false if it's a help extension.
         let isLegal = itemControlCode === 'legal';
 
@@ -1977,9 +1978,10 @@ function addCommonSDCImportFns(ns) {
             targetItem.codingInstructionsOriginalMarkdown = helpOrLegal.codingInstructionsOriginalMarkdown;
           }
         }
+        return true;
+      } else {
+        return false;
       }
-
-      return true;
     } else {
       return false;
     }
