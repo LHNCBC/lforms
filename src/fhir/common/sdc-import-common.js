@@ -36,6 +36,7 @@ function addCommonSDCImportFns(ns) {
   self.fhirExtUrlDataControl = "http://lhcforms.nlm.nih.gov/fhirExt/dataControl";
   self.fhirExtCalculatedExp = "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-calculatedExpression";
   self.fhirExtInitialExp = "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression";
+  self.fhirExtItemPopulationContext = "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemPopulationContext";
   self.fhirExtObsLinkPeriod = "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-observationLinkPeriod";
   self.fhirExtObsExtract = 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-observationExtract';
   self.fhirExtObsExtractCategory =
@@ -327,6 +328,25 @@ function addCommonSDCImportFns(ns) {
     if (self._processDisabledDisplay) self._processDisabledDisplay(targetItem, qItem);
 
     return targetItem;
+  };
+
+
+  /**
+   * Give population-context list questions a separate repetition and variable
+   * scope per resource, instead of a single multi-select control.
+   * @param lfItem the LForms item with its question and answer cardinalities set.
+   * @param qItem the source Questionnaire item.
+   * @private
+   */
+  self._processPopulationContextCardinality = function(lfItem, qItem) {
+    if (qItem.repeats && self._answerRepeats(lfItem) &&
+        qItem.extension?.some(ext => ext.url === self.fhirExtItemPopulationContext)) {
+      lfItem.questionCardinality = {
+        min: qItem.required ? lfItem.answerCardinality.min : "1",
+        max: lfItem.answerCardinality.max
+      };
+      lfItem.answerCardinality = {min: qItem.required ? "1" : "0", max: "1"};
+    }
   };
 
 

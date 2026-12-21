@@ -1,0 +1,164 @@
+{
+  "resourceType": "Questionnaire",
+  "id": "item-population-context-manual-repeat",
+  "status": "draft",
+  "title": "Child population context in a manually added repetition",
+  "contained": [
+    {
+      "resourceType": "Patient",
+      "id": "example-patient",
+      "name": [
+        {
+          "given": [
+            "Jane"
+          ],
+          "family": "Doe"
+        }
+      ]
+    }
+  ],
+  "item": [
+    {
+      "linkId": "visit",
+      "text": "Visit group",
+      "type": "group",
+      "repeats": true,
+      "item": [
+        {
+          "linkId": "patient-details",
+          "text": "Patient details",
+          "type": "group",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemPopulationContext",
+              "valueExpression": {
+                "name": "patientContext",
+                "language": "text/fhirpath",
+                "expression": "%questionnaire.contained.ofType(Patient).first()"
+              }
+            }
+          ],
+          "item": [
+            {
+              "linkId": "given-name",
+              "text": "Given name",
+              "type": "string",
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+                  "valueExpression": {
+                    "language": "text/fhirpath",
+                    "expression": "%patientContext.name.first().given.first()"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "linkId": "visit2",
+      "text": "Visit group 2",
+      "type": "group",
+      "repeats": true,
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemPopulationContext",
+          "valueExpression": {
+            "name": "patientContext",
+            "language": "text/fhirpath",
+            "expression": "%questionnaire.contained.ofType(Patient).first()"
+          }
+        }
+      ],
+      "item": [
+        {
+          "linkId": "given-name2",
+          "text": "Given name 2",
+          "type": "string",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+              "valueExpression": {
+                "language": "text/fhirpath",
+                "expression": "%patientContext.name.first().given.first()"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "linkId": "visit3",
+      "text": "Visit string item",
+      "type": "string",
+      "repeats": true,
+      "item": [
+        {
+          "linkId": "patient-details3",
+          "text": "Patient details",
+          "type": "group",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemPopulationContext",
+              "valueExpression": {
+                "name": "patientContext",
+                "language": "text/fhirpath",
+                "expression": "%questionnaire.contained.ofType(Patient).first()"
+              }
+            }
+          ],
+          "item": [
+            {
+              "linkId": "given-name3",
+              "text": "Given name 3",
+              "type": "string",
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+                  "valueExpression": {
+                    "language": "text/fhirpath",
+                    "expression": "%patientContext.name.first().given.first()"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "linkId": "visit4",
+      "text": "Visit string item 2",
+      "type": "string",
+      "repeats": true,
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemPopulationContext",
+          "valueExpression": {
+            "name": "patientContext",
+            "language": "text/fhirpath",
+            "expression": "%questionnaire.contained.ofType(Patient).first()"
+          }
+        }
+      ],
+      "item": [
+        {
+          "linkId": "given-name4",
+          "text": "Given name 4",
+          "type": "string",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+              "valueExpression": {
+                "language": "text/fhirpath",
+                "expression": "%patientContext.name.first().given.first()"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

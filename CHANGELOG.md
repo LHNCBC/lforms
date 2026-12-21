@@ -2,6 +2,21 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
+## [45.1.0] 2026-12-17
+### Added
+- Support for itemPopulationContext: contexts on the Questionnaire or its items,
+  available by expression name to initialExpression on that item and its descendants.
+  Multiple resources require a repeating item. Repeating groups and questions 
+  automatically create one repetition per resource, each with its own context and
+  independently populated answers. An initialExpression or calculatedExpression
+  returning multiple answers for one such repetition is reported as an error.
+### Fixed
+- When users add a repetition, its child items receive their static initial
+  answers and `initialExpression` values, including nested children and repeating
+  children with multiple initial answers. Existing repetitions are not
+  reinitialized. Child `itemPopulationContext` expressions are also initialized,
+  without rerunning population contexts on existing items or the added parent.
+
 ## [45.0.1] 2026-12-17
 ### Fixed
 - A display item with itemControl codes such as inline was incorrectly 

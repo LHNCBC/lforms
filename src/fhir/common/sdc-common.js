@@ -202,7 +202,8 @@ function addCommonSDCFns(ns) {
    *  extension structure.
    */
   self.hasInitialExpression = function(itemOrLFData) {
-    return !!(itemOrLFData._fhirExt && itemOrLFData._fhirExt[self.fhirExtInitialExp]);
+    const ext = itemOrLFData._fhirExt;
+    return !!(ext && (ext[self.fhirExtInitialExp] || ext[self.fhirExtItemPopulationContext]));
   };
 
 
@@ -220,7 +221,7 @@ function addCommonSDCFns(ns) {
     if (!self.isExpressionExtension) {
       self.isExpressionExtension = [self.fhirExtCalculatedExp,
         self.fhirExtInitialExp, self.fhirExtAnswerExp, self.fhirExtVariable,
-        self.fhirExtEnableWhenExp].reduce((x, k)=>{x[k]=true; return x}, {});
+        self.fhirExtEnableWhenExp, self.fhirExtItemPopulationContext].reduce((x, k)=>{x[k]=true; return x}, {});
     }
 
     if (itemOrLFData.extension) {

@@ -1,0 +1,74 @@
+{
+  "resourceType": "Questionnaire",
+  "id": "item-population-context-child-context-multiple-values",
+  "status": "draft",
+  "title": "Child population context which evaluates to multiple values",
+  "contained": [
+    {
+      "resourceType": "Patient",
+      "id": "example-patient-1",
+      "name": [
+        {
+          "given": [
+            "Jane"
+          ],
+          "family": "Doe"
+        }
+      ]
+    },
+    {
+      "resourceType": "Patient",
+      "id": "example-patient-2",
+      "name": [
+        {
+          "given": [
+            "John"
+          ],
+          "family": "Smith"
+        }
+      ]
+    }
+  ],
+  "item": [
+    {
+      "linkId": "visit",
+      "text": "Visit group",
+      "type": "group",
+      "repeats": true,
+      "item": [
+        {
+          "linkId": "patient-details",
+          "text": "Patient details",
+          "type": "group",
+          "repeats": true,
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemPopulationContext",
+              "valueExpression": {
+                "name": "patientContext",
+                "language": "text/fhirpath",
+                "expression": "%questionnaire.contained.ofType(Patient)"
+              }
+            }
+          ],
+          "item": [
+            {
+              "linkId": "given-name",
+              "text": "Given name",
+              "type": "string",
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+                  "valueExpression": {
+                    "language": "text/fhirpath",
+                    "expression": "%patientContext.name.first().given.first()"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -91,6 +91,7 @@ fields.
 * launchContext
 * variable
 * initialExpression
+* itemPopulationContext
 
 ### Form Data Extraction
 See https://build.fhir.org/ig/HL7/sdc/extraction.html for descriptions of these
@@ -146,7 +147,6 @@ fields.
 ### Form Population
 See https://build.fhir.org/ig/HL7/sdc/populate.html for descriptions of these
 fields.
-* itemPopulationContext
 * candidateExpression
 * contextExpression
 * sourceQueries
