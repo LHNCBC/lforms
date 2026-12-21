@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
-## [45.1.0] 2026-12-17
+## [45.0.0] 2026-12-17
 ### Added
 - Support for itemPopulationContext: contexts on the Questionnaire or its items,
   available by expression name to initialExpression on that item and its descendants.
@@ -16,13 +16,8 @@ This project follows [Semantic Versioning](http://semver.org/).
   children with multiple initial answers. Existing repetitions are not
   reinitialized. Child `itemPopulationContext` expressions are also initialized,
   without rerunning population contexts on existing items or the added parent.
-
-## [45.0.1] 2026-12-17
-### Fixed
 - A display item with itemControl codes such as inline was incorrectly 
   rendered as help text.
-
-## [45.0.0] 2026-12-11
 ### Changed
 - Breaking: LHC-Forms will not render the Questionnaire if root-level
   modifierExtension contains unrecognized modifier URLs or
