@@ -2,6 +2,34 @@
 
 This project follows [Semantic Versioning](http://semver.org/).
 
+## [45.0.0] 2026-12-17
+### Added
+- Support for itemPopulationContext: contexts on the Questionnaire or its items,
+  available by expression name to initialExpression on that item and its descendants.
+  Multiple resources require a repeating item. Repeating groups and questions 
+  automatically create one repetition per resource, each with its own context and
+  independently populated answers. An initialExpression or calculatedExpression
+  returning multiple answers for one such repetition is reported as an error.
+### Fixed
+- When users add a repetition, its child items receive their static initial
+  answers and `initialExpression` values, including nested children and repeating
+  children with multiple initial answers. Existing repetitions are not
+  reinitialized. Child `itemPopulationContext` expressions are also initialized,
+  without rerunning population contexts on existing items or the added parent.
+- A display item with itemControl codes such as inline was incorrectly 
+  rendered as help text.
+### Changed
+- Breaking: LHC-Forms will not render the Questionnaire if root-level
+  modifierExtension contains unrecognized modifier URLs or
+  rendering-criticalExtension references to unsupported extensions.
+- These rendering checks also apply to preconverted FHIR forms, including
+  rejection of implicitRules and additionalImplicitRules.
+- Supported root-level rendering-criticalExtension declarations no longer display
+  the generic modifierExtension warning.
+- When itemControl is declared critical, every occurrence throughout the
+  Questionnaire must contain only supported control codes, or the
+  Questionnaire is rejected before rendering.
+
 ## [44.4.0] 2026-12-10
 ### Changed
 - Handle rendering-xhtml in contained valueset for R5.

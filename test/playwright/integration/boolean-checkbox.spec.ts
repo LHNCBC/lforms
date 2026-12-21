@@ -105,8 +105,8 @@ async function loadWithSavedResponse(page: Page, fhirVersion: string, responseIt
 
 /**
  * Click "+" for the repeating group and for the repeating two-state question,
- * and assert that each new two-state checkbox starts with its initial value
- * while the other new boolean items start unanswered.
+ * and assert that initialized boolean children receive their initial values
+ * while children without initial values start unanswered.
  * @param page - The Playwright page instance, with the form already loaded.
  */
 async function addRepeatsAndExpectInitialValues(page: Page): Promise<void> {
@@ -117,7 +117,7 @@ async function addRepeatsAndExpectInitialValues(page: Page): Promise<void> {
   await expect(twoStateInput(page, 'group-qualifying-false/2/1')).not.toBeChecked();
   await expect(byId(page, answerId('group-three-state/2/1', 'checkbox')))
     .toHaveAttribute('aria-checked', 'mixed');
-  await expect(byId(page, answerId('group-no-item-control/2/1', 'null')).locator('input[type="radio"]'))
+  await expect(byId(page, answerId('group-no-item-control/2/1', 'true')).locator('input[type="radio"]'))
     .toBeChecked();
   await expect(twoStateInput(page, 'repeating-qualifying/2')).toBeChecked();
 }
@@ -532,7 +532,7 @@ for (const fhirVersion of ['R4', 'R5']) {
       expect(await exportedRepeats(page, fhirVersion)).toEqual({
         groups: [
           {'group-qualifying-true': false, 'group-qualifying-false': true, 'group-no-item-control': true},
-          {'group-qualifying-true': true, 'group-qualifying-false': false}
+          {'group-qualifying-true': true, 'group-qualifying-false': false, 'group-no-item-control': true}
         ],
         repeating: [false, true]
       });
@@ -548,7 +548,7 @@ for (const fhirVersion of ['R4', 'R5']) {
       expect(await exportedRepeats(page, fhirVersion)).toEqual({
         groups: [
           {'group-qualifying-true': false, 'group-qualifying-false': false},
-          {'group-qualifying-true': true, 'group-qualifying-false': false}
+          {'group-qualifying-true': true, 'group-qualifying-false': false, 'group-no-item-control': true}
         ],
         repeating: [false, true]
       });

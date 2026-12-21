@@ -5,6 +5,8 @@ import moment from "moment"
 import copy from "fast-copy";
 import deepEqual from "deep-equal";
 import language from '../../../language-config.json';
+import sdcSupportedExtensions from '../../sdc-supported-extensions.json';
+import itemControls from '../item-controls.json';
 
 const CommonUtils = {
 
@@ -16,6 +18,92 @@ const CommonUtils = {
   intRegex: /^\s*(\+|-)?\d+\s*$/,
 
   decRegex: new RegExp(language.decimalRegex),
+
+  /**
+   * Check root-level Questionnaire modifiers for unsupported URLs or critical extensions.
+   * @param modifierExtensions the Questionnaire's modifierExtension array, if present.
+   * @returns {boolean} true if any modifier has a URL other than
+   * sdc-rendering-criticalExtension, or is a critical-extension modifier with a
+   * missing/empty valueCanonical or one not listed in sdc-supported-extensions.json.
+   * Any version suffix (|version) or fragment (#fragment) in valueCanonical is
+   * ignored when checking support.
+   * Returns false for a missing/empty array or when all modifiers are supported.
+   */
+  hasUnsupportedModifierExtensions: function(modifierExtensions) {
+    return !!modifierExtensions?.some(e =>
+      e.url !== "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension" ||
+      (!e.valueCanonical || !sdcSupportedExtensions.includes(e.valueCanonical.split(/[|#]/)[0])));
+  },
+
+  /**
+   * Check every itemControl occurrence and coding when the Questionnaire declares
+   * that extension critical. Missing control codes are unsupported as well.
+   * @param questionnaire the complete FHIR Questionnaire.
+   * @returns {boolean} whether a critical itemControl has an unsupported value.
+   */
+  hasUnsupportedCriticalItemControls: function(questionnaire) {
+    const itemControlUrl = "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl";
+    const isCritical = questionnaire.modifierExtension?.some(e =>
+      e.url === "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension" &&
+      e.valueCanonical?.split(/[|#]/)[0] === itemControlUrl);
+    if (!isCritical) {
+      return false;
+    }
+
+    const supportedCodes = new Set(itemControls.itemControl);
+    function hasUnsupportedControl(node) {
+      if (!node || typeof node !== 'object') {
+        return false;
+      }
+      if (node.url === itemControlUrl) {
+        const coding = node.valueCodeableConcept?.coding;
+        if (!Array.isArray(coding) || !coding.length ||
+            coding.some(value => !supportedCodes.has(value?.code))) {
+          return true;
+        }
+      }
+      return Object.values(node).some(hasUnsupportedControl);
+    }
+    return hasUnsupportedControl(questionnaire);
+  },
+
+  /**
+   * Check every minValue/maxValue occurrence when the Questionnaire declares
+   * either extension critical. Only valueInteger and valueDecimal are supported;
+   * other value[x] types (e.g. valueDate) or a missing value are unsupported.
+   * Each extension is checked only if it is itself declared critical.
+   * @param questionnaire the complete FHIR Questionnaire.
+   * @returns {boolean} whether a critical minValue/maxValue has an unsupported type.
+   */
+  hasUnsupportedCriticalMinMaxValues: function(questionnaire) {
+    const criticalUrls = new Set();
+    for (const url of ["http://hl7.org/fhir/StructureDefinition/minValue",
+                       "http://hl7.org/fhir/StructureDefinition/maxValue"]) {
+      if (questionnaire.modifierExtension?.some(e =>
+          e.url === "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-rendering-criticalExtension" &&
+          e.valueCanonical?.split(/[|#]/)[0] === url)) {
+        criticalUrls.add(url);
+      }
+    }
+    if (!criticalUrls.size) {
+      return false;
+    }
+
+    const supportedKeys = ['valueInteger', 'valueDecimal'];
+    function hasUnsupportedValue(node) {
+      if (!node || typeof node !== 'object') {
+        return false;
+      }
+      if (criticalUrls.has(node.url)) {
+        const valueKeys = Object.keys(node).filter(key => /^value[A-Z]/.test(key));
+        if (valueKeys.length !== 1 || !supportedKeys.includes(valueKeys[0])) {
+          return true;
+        }
+      }
+      return Object.values(node).some(hasUnsupportedValue);
+    }
+    return hasUnsupportedValue(questionnaire);
+  },
 
   /**
    * Check if two answers can be treated as same

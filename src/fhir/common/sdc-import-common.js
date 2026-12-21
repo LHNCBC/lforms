@@ -36,6 +36,7 @@ function addCommonSDCImportFns(ns) {
   self.fhirExtUrlDataControl = "http://lhcforms.nlm.nih.gov/fhirExt/dataControl";
   self.fhirExtCalculatedExp = "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-calculatedExpression";
   self.fhirExtInitialExp = "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression";
+  self.fhirExtItemPopulationContext = "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemPopulationContext";
   self.fhirExtObsLinkPeriod = "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-observationLinkPeriod";
   self.fhirExtObsExtract = 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-observationExtract';
   self.fhirExtObsExtractCategory =
@@ -158,7 +159,7 @@ function addCommonSDCImportFns(ns) {
     'text',
     'contained',
     'extension',
-    'modifiedExtension',
+    'modifierExtension',
 
     // Questionnaire
     'date',
@@ -327,6 +328,25 @@ function addCommonSDCImportFns(ns) {
     if (self._processDisabledDisplay) self._processDisabledDisplay(targetItem, qItem);
 
     return targetItem;
+  };
+
+
+  /**
+   * Give population-context list questions a separate repetition and variable
+   * scope per resource, instead of a single multi-select control.
+   * @param lfItem the LForms item with its question and answer cardinalities set.
+   * @param qItem the source Questionnaire item.
+   * @private
+   */
+  self._processPopulationContextCardinality = function(lfItem, qItem) {
+    if (qItem.repeats && self._answerRepeats(lfItem) &&
+        qItem.extension?.some(ext => ext.url === self.fhirExtItemPopulationContext)) {
+      lfItem.questionCardinality = {
+        min: qItem.required ? lfItem.answerCardinality.min : "1",
+        max: lfItem.answerCardinality.max
+      };
+      lfItem.answerCardinality = {min: qItem.required ? "1" : "0", max: "1"};
+    }
   };
 
 
@@ -1853,25 +1873,26 @@ function addCommonSDCImportFns(ns) {
 
 
   /**
-   * Parse questionnaire item for coding instructions
+   * Parse questionnaire item for coding instructions and legal text.
    * @param targetItem the LForms node being populated with data
    * @param qItem {object} - Questionnaire item object
-   * @return {boolean} true if the item is a help text item, false otherwise.
+   * @return {boolean} true if the item has itemControl help/legal/unit, false otherwise.
    * @private
    */
   self._processCodingInstructionsAndLegal = function(targetItem, qItem) {
-    // if the qItem is a "display" typed item with a item-control extension, then it meant to be a help message,
-    // which in LForms is an attribute of the parent item, not a separate item.
-    // use one coding instruction if there are multiple ones in Questionnaire.
+    // if the qItem is a "display" typed item with a item-control extension of help/legal/unit,
+    // then in LForms it is an attribute of the parent item, not a separate item.
     let helpOrLegal, legal, errors, messages;
     let ci = LForms.Util.findObjectInArray(qItem.extension, 'url', self.fhirExtUrlItemControl);
     let xhtmlFormat, markdownFormat;
     if ( qItem.type === "display" && ci) {
-      const itemControlCode = ci.valueCodeableConcept?.coding?.[0]?.code;
+      const itemControlCode = ci.valueCodeableConcept?.coding?.find(coding =>
+        coding.system === 'http://hl7.org/fhir/questionnaire-item-control')?.code;
       if (itemControlCode === 'unit') {
         targetItem.itemControlUnit = qItem.text;
         targetItem.itemControlUnitLinkId = qItem.linkId;
-      } else {
+        return true;
+      } else if (itemControlCode === 'help' || itemControlCode === 'legal') {
         // true if it's a legal extension, false if it's a help extension.
         let isLegal = itemControlCode === 'legal';
 
@@ -1957,9 +1978,10 @@ function addCommonSDCImportFns(ns) {
             targetItem.codingInstructionsOriginalMarkdown = helpOrLegal.codingInstructionsOriginalMarkdown;
           }
         }
+        return true;
+      } else {
+        return false;
       }
-
-      return true;
     } else {
       return false;
     }
@@ -2036,8 +2058,10 @@ function addCommonSDCImportFns(ns) {
       lfItem.extension = extensions;
     }
 
-    // Also check for modifierExtension.
-    if (qItem.modifierExtension && Array.isArray(qItem.modifierExtension)) {
+    // Supported root-level modifiers do not need the generic warning; item modifiers still do.
+    if (Array.isArray(qItem.modifierExtension) &&
+        (qItem.resourceType !== 'Questionnaire' ||
+          CommonUtils.hasUnsupportedModifierExtensions(qItem.modifierExtension))) {
       lfItem._hasModifierExtension = true;
     }
   };

@@ -1,5 +1,20 @@
 import { test, expect } from '@playwright/test';
 import { byId, expectLoadButton, TIMEOUT_30S, uploadFile, waitForLFormsReady } from '../support/lforms-helpers';
+import supportedModifiersQuestionnaire from '../../data/R4/q-with-modifierExtension-supported.json';
+import unsupportedModifiersQuestionnaire from '../../data/R4/q-with-modifierExtension-unsupported.json';
+import unrecognizedModifiersQuestionnaire from '../../data/R4/q-with-modifierExtension.json';
+import implicitRulesQuestionnaire from '../../data/R4/q-with-implicitRules.json';
+import additionalImplicitRulesQuestionnaire from '../../data/R4/q-with-additionalImplicitRules.json';
+
+type LFormsWindow = Window & {
+  LForms: {
+    Util: {
+      convertFHIRQuestionnaireToLForms: (q: object, version: string) =>
+        {resourceType?: string; fhirVersion: string};
+      addFormToPage: (q: object, container: string) => Promise<void>;
+    };
+  };
+};
 
 async function expectFormTitle(page, title: string) {
   await expect(page.locator('.lhc-form-title')).toContainText(title, TIMEOUT_30S);
@@ -114,4 +129,103 @@ test.describe('addFormToPage Error Message Test', () => {
     await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-implicitRules.json');
     await expect(page.locator('#loadMsg')).toContainText('implicitRules', TIMEOUT_30S);
   });
+
+  test('should show errors for additionalImplicitRules', async ({ page }) => {
+    // Render a valid form first so the check below verifies that it is removed.
+    await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-supported.json');
+    await expectFormTitle(page, 'A Questionnaire that has supported modifierExtension');
+    await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-additionalImplicitRules.json');
+    await expect(page.locator('#loadMsg')).toContainText('implicitRules', TIMEOUT_30S);
+    await expect(page.locator('.lhc-form-title')).toHaveCount(0);
+  });
+
+  test('should show errors for unsupported modifierExtension', async ({ page }) => {
+    await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-unsupported.json');
+    await expect(page.locator('#loadMsg')).toContainText('modifierExtension', TIMEOUT_30S);
+    await expect(page.locator('.lhc-form-title')).toHaveCount(0);
+  });
+
+  test('should show errors for unrecognized modifierExtension', async ({ page }) => {
+    await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension.json');
+    await expect(page.locator('#loadMsg')).toContainText('modifierExtension', TIMEOUT_30S);
+    await expect(page.locator('.lhc-form-title')).toHaveCount(0);
+  });
+
+  test(`should load form without warnings if all modifierExtensions are supported`, async ({ page }) => {
+    await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-supported.json');
+    await expect(page.locator('.lhc-form-title')).toContainText('A Questionnaire that has supported modifierExtension', TIMEOUT_30S);
+    await expect(page.locator('#loadMsg')).not.toContainText('modifierExtension', TIMEOUT_30S);
+    await expect(page.locator('.lhc-item-error')).toHaveCount(0);
+  });
+
+  for (const fhirVersion of ['R4', 'R5']) {
+    test(`should not render a Questionnaire with an unsupported critical itemControl - ${fhirVersion}`, async ({ page }) => {
+      await page.locator('#fhirVersion').selectOption(fhirVersion);
+      await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-unsupported-itemControl-value.json');
+      await expect(page.locator('#loadMsg')).toContainText('modifierExtension', TIMEOUT_30S);
+      await expect(page.locator('.lhc-form-title')).toHaveCount(0);
+    });
+
+    for (const {questionnaire, errorMessage} of [
+      {questionnaire: unsupportedModifiersQuestionnaire, errorMessage: 'modifierExtension'},
+      {questionnaire: unrecognizedModifiersQuestionnaire, errorMessage: 'modifierExtension'},
+      {questionnaire: implicitRulesQuestionnaire, errorMessage: 'implicitRules'},
+      {questionnaire: additionalImplicitRulesQuestionnaire, errorMessage: 'implicitRules'}
+    ]) {
+      test(`should reject preconverted ${questionnaire.title} - ${fhirVersion}`, async ({ page }) => {
+        await uploadFile(page, '#fileAnchor', 'test/data/R4/q-with-modifierExtension-supported.json');
+        await expectFormTitle(page, supportedModifiersQuestionnaire.title);
+        const result = await page.evaluate(async ({questionnaire, fhirVersion}) => {
+          const {LForms} = window as LFormsWindow;
+          const converted = LForms.Util.convertFHIRQuestionnaireToLForms(questionnaire, fhirVersion);
+          try {
+            await LForms.Util.addFormToPage(converted, 'formContainer');
+            return {resourceType: converted.resourceType, fhirVersion: converted.fhirVersion, errors: []};
+          } catch (errors) {
+            return {resourceType: converted.resourceType, fhirVersion: converted.fhirVersion, errors};
+          }
+        }, {questionnaire, fhirVersion});
+        expect(result.resourceType).toBeUndefined();
+        expect(result.fhirVersion).toBe(fhirVersion);
+        expect(result.errors).toEqual([expect.stringContaining(errorMessage)]);
+        await expect(page.locator('.lhc-form-title')).toHaveCount(0);
+      });
+    }
+
+    test(`should render preconverted supported modifiers - ${fhirVersion}`, async ({ page }) => {
+      await page.evaluate(async ({questionnaire, fhirVersion}) => {
+        const {LForms} = window as LFormsWindow;
+        const converted = LForms.Util.convertFHIRQuestionnaireToLForms(questionnaire, fhirVersion);
+        await LForms.Util.addFormToPage(converted, 'formContainer');
+      }, {questionnaire: supportedModifiersQuestionnaire, fhirVersion});
+      await expectFormTitle(page, supportedModifiersQuestionnaire.title);
+      await expect(page.locator('.lhc-item-error')).toHaveCount(0);
+    });
+
+    test(`should retain warnings for item-level modifierExtension - ${fhirVersion}`, async ({ page }) => {
+      await page.locator('#fhirVersion').selectOption(fhirVersion);
+      const item = supportedModifiersQuestionnaire.item[0];
+      const questionnaire = {
+        ...supportedModifiersQuestionnaire,
+        item: [{
+          ...item,
+          item: [{
+            ...item.item[0],
+            modifierExtension: [{
+              url: 'https://example.org/StructureDefinition/unknown-modifier',
+              valueBoolean: true
+            }]
+          }]
+        }]
+      };
+      await page.locator('#fileAnchor').setInputFiles({
+        name: 'q-with-item-modifier.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(questionnaire))
+      });
+      await expectFormTitle(page, questionnaire.title);
+      await expect(page.locator('#loadMsg')).not.toContainText('modifierExtension', TIMEOUT_30S);
+      await expect(page.locator('.lhc-item-error')).toContainText('One or more modifierExtensions are found');
+    });
+  }
 });

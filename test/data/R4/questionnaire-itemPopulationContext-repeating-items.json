@@ -1,0 +1,70 @@
+{
+  "resourceType": "Questionnaire",
+  "id": "item-population-context-repeating-items-example",
+  "status": "draft",
+  "title": "Repeating patient name questions",
+  "description": "A self-contained example of itemPopulationContext on a repeating string question, rather than a group. Each contained Patient creates a separate given-name question initialized to Jane or John. Its child family-name question uses the same context to initialize to Doe or Smith. The QuestionnaireResponse contains two answers to given-name, each with its own family-name child item.",
+  "contained": [
+    {
+      "resourceType": "Patient",
+      "id": "example-patient-1",
+      "name": [
+        {
+          "given": ["Jane"],
+          "family": "Doe"
+        }
+      ]
+    },
+    {
+      "resourceType": "Patient",
+      "id": "example-patient-2",
+      "name": [
+        {
+          "given": ["John", "Another"],
+          "family": "Smith"
+        }
+      ]
+    }
+  ],
+  "item": [
+    {
+      "linkId": "given-name",
+      "text": "Given name",
+      "type": "string",
+      "repeats": true,
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemPopulationContext",
+          "valueExpression": {
+            "name": "patientContext",
+            "language": "text/fhirpath",
+            "expression": "%questionnaire.contained.ofType(Patient)"
+          }
+        },
+        {
+          "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+          "valueExpression": {
+            "language": "text/fhirpath",
+            "expression": "%patientContext.name.first().given.first()"
+          }
+        }
+      ],
+      "item": [
+        {
+          "linkId": "family-name",
+          "text": "Family name",
+          "type": "string",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+              "valueExpression": {
+                "language": "text/fhirpath",
+                "expression": "%patientContext.name.first().family"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

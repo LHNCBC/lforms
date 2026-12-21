@@ -268,6 +268,16 @@ test.describe('popover buttons', () => {
       await test4PopoverCases(page, 'matrix');
     });
 
+    test('should treat only help-controlled display items as help text', async ({ page }) => {
+      await page.goto('/test/pages/addFormToPageTest.html');
+      await waitForLFormsReady(page);
+      await addFormToPage(page, 'display-item-controls.json', 'formContainer', {fhirVersion: 'R4'});
+
+      await expect(byId(page, 'label-inline/1/1')).toHaveText('Inline text displayed within the group.');
+      await byId(page, 'help-button-group/1').click();
+      await expect(byId(page, 'help-content-group/1')).toHaveText('Help text for the group.');
+    });
+
     test('should render a horizontal table group whose only child is a help item', async ({ page }) => {
       await page.goto('/test/pages/addFormToPageTest.html');
       await waitForLFormsReady(page);

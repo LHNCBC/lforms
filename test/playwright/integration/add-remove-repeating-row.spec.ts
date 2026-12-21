@@ -141,6 +141,52 @@ test.describe('repeating group with tooltip to show on empty items', () => {
 });
 
 test.describe('multiple initial values on repeating question', () => {
+  test('should initialize static child defaults', async ({ page }) => {
+    await page.goto('/test/pages/addFormToPageTest.html');
+    await waitForLFormsReady(page);
+    await page.evaluate(async () => {
+      await (window as any).LForms.Util.addFormToPage({
+        name: 'Repeating defaults',
+        items: [{
+          linkId: 'group', question: 'Group', dataType: 'SECTION',
+          questionCardinality: { min: 1, max: '*' },
+          items: [
+            { linkId: 'text', question: 'Text', dataType: 'ST', defaultAnswer: 'Initial' },
+            { linkId: 'number', question: 'Number', dataType: 'INT', defaultAnswer: 0 }
+          ]
+        }]
+      }, 'formContainer');
+    });
+    await byId(page, 'text/1/1').fill('Edited');
+    await byId(page, 'text/1/1').press('Tab');
+    await byId(page, 'add-group/1').click();
+    await expect(byId(page, 'text/2/1')).toHaveValue('Initial');
+    await expect(byId(page, 'number/2/1')).toHaveValue('0');
+    await expect(byId(page, 'text/1/1')).toHaveValue('Edited');
+  });
+
+  test('should initialize a new repetition child from initialExpression', async ({ page }) => {
+    await page.goto('/test/pages/addFormToPageTest.html');
+    await waitForLFormsReady(page);
+    await page.evaluate(async () => {
+      await (window as any).LForms.Util.addFormToPage({
+        resourceType: 'Questionnaire', status: 'active',
+        item: [{
+          linkId: 'group', text: 'Group', type: 'group', repeats: true,
+          item: [{
+            linkId: 'expression', type: 'string', extension: [{
+              url: 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression',
+              valueExpression: { language: 'text/fhirpath', expression: "'Initial'" }
+            }]
+          }]
+        }]
+      }, 'formContainer', { fhirVersion: 'R4' });
+    });
+    await expect(byId(page, 'expression/1/1')).toHaveValue('Initial');
+    await byId(page, 'add-group/1').click();
+    await expect(byId(page, 'expression/2/1')).toHaveValue('Initial');
+  });
+
   test('should render multiple questions, each with a single initial value - R4', async ({ page }) => {
     await page.goto('/test/pages/addFormToPageTest.html');
     await waitForLFormsReady(page);

@@ -235,8 +235,10 @@ test.describe('Form with extract observation extension', () => {
     await byId(page, 'parentRepeatableItem/1').pressSequentially('Adam');
     await byId(page, 'add-parentRepeatableItem/1').click();
     await byId(page, 'parentRepeatableItem/2').pressSequentially('Ben');
-    await byId(page, 'childItem1/2/1').pressSequentially('130');
-    await byId(page, 'childItem2/2/1').pressSequentially('90');
+    await expect(byId(page, 'childItem1/2/1')).toHaveValue('120');
+    await expect(byId(page, 'childItem2/2/1')).toHaveValue('80');
+    await byId(page, 'childItem1/2/1').fill('130');
+    await byId(page, 'childItem2/2/1').fill('90');
 
     const bundle = await page.evaluate(() =>
       (window as any).LForms.Util.getFormFHIRData('QuestionnaireResponse', 'R4', null, { extract: true })
