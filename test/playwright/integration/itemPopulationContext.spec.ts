@@ -346,6 +346,44 @@ test.describe('itemPopulationContext', () => {
     });
   });
 
+  test('should initialize population-created descendants of a manually added group on a saved form', async ({ page }) => {
+    await loadPopulationForm(page, [{
+      linkId: 'outer', text: 'Outer group', type: 'group', repeats: true,
+      item: [{
+        linkId: 'pop', text: 'Automatically populated child group', type: 'group', repeats: true,
+        extension: [{
+          url: 'http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemPopulationContext',
+          valueExpression: {
+            name: 'sampleResource', language: 'text/fhirpath',
+            expression: '%questionnaire | %resource'
+          }
+        }],
+        item: [{
+          linkId: 'default', text: 'Static default', type: 'string',
+          initial: [{ valueString: 'Initial' }]
+        }]
+      }]
+    }], {
+      resourceType: 'QuestionnaireResponse', status: 'in-progress',
+      item: [{
+        linkId: 'outer', item: [{
+          linkId: 'pop', item: [{
+            linkId: 'default', answer: [{ valueString: 'Saved' }]
+          }]
+        }]
+      }]
+    });
+
+    await expect(page.locator('#formContainer input[id^="default/"]')).toHaveCount(1);
+    await expect(byId(page, 'default/1/1/1')).toHaveValue('Saved');
+    await byId(page, 'add-outer/1').click();
+
+    await expect(page.locator('#formContainer input[id^="default/"]')).toHaveCount(3);
+    await expect(byId(page, 'default/2/1/1')).toHaveValue('Initial');
+    await expect(byId(page, 'default/2/2/1')).toHaveValue('Initial');
+    await expect(byId(page, 'default/1/1/1')).toHaveValue('Saved');
+  });
+
   test('should populate child questions from a single-resource group context', async ({ page }) => {
     await addFormToPage(page, 'questionnaire-itemPopulationContext.json', 'formContainer', { fhirVersion: 'R4' });
 

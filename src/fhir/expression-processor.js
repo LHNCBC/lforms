@@ -244,7 +244,8 @@ import {InternalUtil} from '../lib/lforms/internal-utils.js';
         const values = Array.from({length: count}, (_, index) => repetitions[index]?.value ?? null);
         this._lfData.setRepeatingItems(item, values);
         repetitions = this._lfData._getRepeatingItems(item);
-        if (!this._lfData.hasSavedData && count > previousCount) {
+        if (count > previousCount &&
+            (!this._lfData.hasSavedData || this._isNewRepetitionChild(item))) {
           repetitions.slice(previousCount).forEach(repetition =>
             this._initializePopulationDefaults(repetition));
           this._lfData._checkFormControls();
