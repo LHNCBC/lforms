@@ -4,6 +4,33 @@
 // Tests for the app/scripts/lib/lforms-validate.js
 describe('lforms-validate library', function() {
   describe('dataType', function() {
+    it('should validate EMAIL', function() {
+      [
+        'somebody@some.com',
+        'first.last@some.com',
+        'first-last@some.com',
+        'first+tag@some.com',
+        "o'brien@some.com",
+        'somebody@some-hospital.org',
+        'somebody@mail.some-hospital.co.uk'
+      ].forEach(function(email) {
+        assert.equal(LForms.Validations.checkDataType('EMAIL', email), true, email);
+      });
+      [
+        'somebody',
+        'somebody@com',
+        '@some.com',
+        'first last@some.com',
+        'first..last@some.com',
+        'somebody@some..com',
+        'somebody@-some.com',
+        'somebody@some-.com',
+        'somebody@else@some.com'
+      ].forEach(function(email) {
+        assert.equal(LForms.Validations.checkDataType('EMAIL', email), false, email);
+      });
+    });
+
     it('should validate URL', function() {
       // Positive assertions
       assert.equal(LForms.Validations.checkDataType('URL',

@@ -100,7 +100,7 @@ const Validation = {
           valid = regex.test(value);
           break;
         case "EMAIL":
-          var regex = /^\s*((\w+)(\.\w+)*)@((\w+)(\.\w+)+)$/;
+          var regex = /^\s*[\w!#$%&'*+\/=?^`{|}~-]+(\.[\w!#$%&'*+\/=?^`{|}~-]+)*@\w+(-+\w+)*(\.\w+(-+\w+)*)+$/;
           valid = regex.test(value);
           break;
         case "URL":
