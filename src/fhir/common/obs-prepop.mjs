@@ -74,8 +74,7 @@ export function requestLinkedObs(lfData) {
                 for (var j=0, jLen=bundle.entry.length; j<jLen && !foundObs; ++j) {
                   var obs = bundle.entry[j].resource;
                   if (!obs.focus) { // in case we couldn't use focus:missing above
-                    serverFHIR.SDC.importObsValue(item, obs);
-                    if (item.value) { // obs.value[x] could be missing
+                    if (serverFHIR.SDC.importObsValue(item, obs)) { // obs.value[x] could be missing
                       foundObs = true;
                       if (item.unit)
                         lfData._setUnitDisplay(item.unit);

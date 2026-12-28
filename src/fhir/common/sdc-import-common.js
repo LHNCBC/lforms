@@ -376,6 +376,7 @@ function addCommonSDCImportFns(ns) {
    * @param lfItem the LForms item to which a value will be assigned.
    * @param obs the observation whose value will be assigned to lfItem.  It
    *  assumed that obs has an appropriate data type for its value.
+   * @return true if a value (which might be 0 or false) was assigned to lfItem.
    */
   self.importObsValue = function(lfItem, obs) {
     // Get the value from obs, based on lfItem's data type.  (The alternative
@@ -390,14 +391,14 @@ function addCommonSDCImportFns(ns) {
       fhirValType = 'CodeableConcept';
     if (fhirValType)
       val = obs['value'+fhirValType];
-    if (!val && (lfDataType === 'REAL' || lfDataType === 'INT')) {
+    if ((val === null || val === undefined) && (lfDataType === 'REAL' || lfDataType === 'INT')) {
       // Accept initial value of type Quantity for these types.
       val = obs.valueQuantity;
       if (val)
         val._type = 'Quantity';
     }
 
-    if (val) {
+    if (val !== null && val !== undefined) {
       if (!val._type && typeof val === 'object')
         val._type = fhirValType;
 
@@ -447,8 +448,10 @@ function addCommonSDCImportFns(ns) {
       }
       if (unitOkay) {
         this._processFHIRValues(lfItem, [val]);
+        return !LForms.Util.isItemValueEmpty(lfItem.value);
       }
     }
+    return false;
   };
 
 
